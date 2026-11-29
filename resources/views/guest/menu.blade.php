@@ -1,12 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Table ' . $table->table_number . ' — Digital Menu & Self-Ordering')
+@section('title', ($shop?->name ?? config('hotel.name')) . ' — Digital Food Menu & Online / QR Ordering')
 
 @section('content')
 <div class="mx-auto max-w-2xl pb-32"
      x-data="guestMenuApp({
+         shopId: {{ $shop?->id ?? 'null' }},
          tableId: {{ $table->id }},
          tableNumber: @js($table->table_number),
+         orderType: @js(!empty($isOnlinePortalOrder) || $table->table_number === 'ONLINE-TAKEAWAY' ? 'takeaway' : 'dine_in'),
          vatRate: {{ $vatRate }},
          serviceChargeRate: {{ $serviceChargeRate }},
          initialCategory: @js($categories->first()?->slug ?? 'all'),
@@ -16,23 +18,34 @@
 
     <!-- Mobile Sticky Top Bar -->
     <div class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 px-4 py-3.5 backdrop-blur">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
             <div>
-                <div class="flex items-center gap-2">
-                    <span class="rounded-lg bg-amber-500 px-2.5 py-0.5 text-xs font-extrabold text-slate-950">
-                        TABLE {{ $table->table_number }}
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('home') }}" class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-slate-300 hover:border-amber-500">
+                        &larr; All Shops
+                    </a>
+                    <span class="rounded-lg bg-amber-500 px-2.5 py-0.5 text-xs font-extrabold text-slate-950"
+                          x-text="orderType === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' + tableNumber">
                     </span>
-                    <span class="text-xs font-medium text-emerald-400">&bull; Verified Signed QR</span>
                 </div>
-                <h1 class="mt-1 text-lg font-extrabold text-white">{{ config('hotel.name') }}</h1>
+                <h1 class="mt-1 text-lg font-extrabold text-white">{{ $shop?->name ?? config('hotel.name') }}</h1>
+                @if ($shop)
+                    <p class="text-[11px] text-slate-400">{{ $shop->address }} &bull; Tel: {{ $shop->phone }}</p>
+                @endif
             </div>
 
-            <button type="button"
-                    @click="onboardingModal = true"
-                    class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-right text-xs transition hover:border-amber-500/50">
-                <span class="block text-[10px] uppercase tracking-wider text-slate-400">Guest Details</span>
-                <span class="font-bold text-amber-300" x-text="customerName ? customerName : 'Tap to Register'"></span>
-            </button>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('customer.orders') }}"
+                   class="rounded-xl border border-sky-500/40 bg-sky-500/10 px-2.5 py-2 text-xs font-bold text-sky-300 hover:bg-sky-500 hover:text-slate-950">
+                    🔎 My Orders
+                </a>
+                <button type="button"
+                        @click="onboardingModal = true"
+                        class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-right text-xs transition hover:border-amber-500/50">
+                    <span class="block text-[10px] uppercase tracking-wider text-slate-400">Customer</span>
+                    <span class="font-bold text-amber-300" x-text="customerName ? customerName : 'Tap to Register'"></span>
+                </button>
+            </div>
         </div>
 
         <!-- Department Category Pills (Starters, Mains, Desserts, Beverages) -->
@@ -74,12 +87,19 @@
                     @foreach ($category->menuItems as $item)
                         @php
                             $canOrder = $item->is_available && ($item->current_stock === -1 || $item->current_stock > 0);
+                            $effectivePrice = $item->effectivePrice();
+                            $hasItemDiscount = (float) ($item->discount_percentage ?? 0) > 0;
                         @endphp
                         <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 transition {{ $canOrder ? 'hover:border-slate-700' : 'opacity-60' }}">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="grow">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <h3 class="text-sm font-bold text-white">{{ $item->name }}</h3>
+                                        @if ($hasItemDiscount)
+                                            <span class="rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-slate-950">
+                                                {{ number_format((float) $item->discount_percentage, 0) }}% OFF
+                                            </span>
+                                        @endif
                                         @if ($item->is_vat_exempt)
                                             <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-emerald-300">
                                                 VAT Exempt
@@ -98,8 +118,13 @@
                                     @if ($item->description)
                                         <p class="mt-1 text-xs leading-relaxed text-slate-400">{{ $item->description }}</p>
                                     @endif
-                                    <div class="mt-2.5 text-sm font-extrabold text-amber-400">
-                                        LKR {{ number_format((float) $item->price, 2) }}
+                                    <div class="mt-2.5 flex items-center gap-2 text-sm font-extrabold text-amber-400">
+                                        <span>LKR {{ number_format($effectivePrice, 2) }}</span>
+                                        @if ($hasItemDiscount)
+                                            <span class="text-xs font-normal text-slate-500 line-through">
+                                                LKR {{ number_format((float) $item->price, 2) }}
+                                            </span>
+                                        @endif
                                     </div>
                                 </div>
 
@@ -121,7 +146,7 @@
                                                     @click="incrementItem({
                                                         id: {{ $item->id }},
                                                         name: @js($item->name),
-                                                        price: {{ (float) $item->price }},
+                                                        price: {{ $effectivePrice }},
                                                         isVatExempt: {{ $item->is_vat_exempt ? 'true' : 'false' }},
                                                         maxStock: {{ $item->current_stock }}
                                                     })"
@@ -244,12 +269,51 @@
 
             <form method="POST" action="{{ route('order.place') }}" class="mt-4 space-y-5"
                   data-confirm-type="success"
-                  data-confirm-badge="Table {{ $table->table_number }} Order Confirmation"
+                  data-confirm-badge="{{ $shop?->name ?? 'Food Shop' }} Order Confirmation"
                   data-confirm-title="Place Your Order Now?"
-                  data-confirm-message="Your order will be sent directly to our service team and kitchen for preparation."
+                  data-confirm-message="Your order will be sent as a Pending Order to the Shop Owner for acceptance, and you will see live preparation updates on your screen."
                   data-confirm-button="✓ Yes, Place My Order">
                 @csrf
-                <input type="hidden" name="restaurant_table_id" value="{{ $table->id }}">
+                @if ($shop)
+                    <input type="hidden" name="shop_id" value="{{ $shop->id }}">
+                @endif
+                <input type="hidden" name="order_type" :value="orderType">
+
+                <!-- Order Type Selector: Online/Takeaway vs Dine-In -->
+                <div class="rounded-2xl border border-slate-800 bg-slate-950 p-3.5 space-y-3">
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-amber-400">Order Mode</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button"
+                                @click="orderType = 'takeaway'"
+                                :class="orderType === 'takeaway' ? 'border-amber-500 bg-amber-500 text-slate-950 font-extrabold' : 'border-slate-800 bg-slate-900 text-slate-300'"
+                                class="rounded-xl border py-2.5 text-xs transition">
+                            🛍️ Online / Takeaway Order
+                        </button>
+                        <button type="button"
+                                @click="orderType = 'dine_in'"
+                                :class="orderType === 'dine_in' ? 'border-amber-500 bg-amber-500 text-slate-950 font-extrabold' : 'border-slate-800 bg-slate-900 text-slate-300'"
+                                class="rounded-xl border py-2.5 text-xs transition">
+                            🍽️ Dine-In at Shop Table
+                        </button>
+                    </div>
+
+                    @if (!empty($shopTables) && $shopTables->count() > 1)
+                        <div x-show="orderType === 'dine_in'">
+                            <label class="block text-[11px] font-bold uppercase text-slate-400">Select Shop Table</label>
+                            <select name="restaurant_table_id" x-model="selectedTableId"
+                                    class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white">
+                                @foreach ($shopTables as $st)
+                                    <option value="{{ $st->id }}">{{ $st->table_number === 'ONLINE-TAKEAWAY' ? 'Online / Takeaway Counter' : 'Table ' . $st->table_number }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <template x-if="orderType === 'takeaway'">
+                            <input type="hidden" name="restaurant_table_id" value="{{ $table->id }}">
+                        </template>
+                    @else
+                        <input type="hidden" name="restaurant_table_id" value="{{ $table->id }}">
+                    @endif
+                </div>
 
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
@@ -263,6 +327,13 @@
                                pattern="^(?:0|94|\+94)?7[0-9]{8}$"
                                class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
                     </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Pickup Time / Special Instructions (Optional)</label>
+                    <input type="text" name="delivery_notes" maxlength="255"
+                           placeholder="e.g., Picking up in 20 mins / Extra gravy on mix rice..."
+                           class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
                 </div>
 
                 <!-- Dynamic Cart Hidden Inputs & Item List -->
@@ -332,6 +403,9 @@ function guestMenuApp(config) {
         activeCategory: 'all',
         onboardingModal: !config.oldName,
         cartDrawerOpen: false,
+        orderType: config.orderType || 'takeaway',
+        selectedTableId: config.tableId,
+        tableNumber: config.tableNumber,
         customerName: config.oldName || '',
         customerPhone: config.oldPhone || '',
         cart: {},
@@ -370,6 +444,7 @@ function guestMenuApp(config) {
         },
 
         get estimatedServiceCharge() {
+            if (this.orderType === 'takeaway') return 0;
             return Math.round(this.grossSubtotal * (config.serviceChargeRate / 100) * 100) / 100;
         },
 

@@ -5,15 +5,21 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CashierBillingController;
 use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\KitchenController;
+use App\Http\Controllers\ShopPortalController;
 use App\Http\Controllers\StaffOrderController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Portal Landing & Staff Authentication Routes
+| Ampara Food Portal Landing, Multi-Shop Directory & Authentication Routes
 |--------------------------------------------------------------------------
 */
 Route::get('/', [AuthController::class, 'home'])->name('home');
+Route::get('/shops/register', [ShopPortalController::class, 'showRegisterForm'])->name('shops.register');
+Route::post('/shops/register', [ShopPortalController::class, 'registerShop'])->name('shops.register.submit');
+Route::get('/shops/{shop:slug}', [ShopPortalController::class, 'showShopMenu'])->name('shops.menu');
+Route::get('/my-orders', [ShopPortalController::class, 'customerOrders'])->name('customer.orders');
+
 Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -107,6 +113,10 @@ Route::prefix('admin')
 
         Route::post('/tables', [AdminReportController::class, 'storeTable'])->name('tables.store');
         Route::post('/tables/{table}/regenerate-qr', [AdminReportController::class, 'regenerateTableQr'])->name('tables.regenerate-qr');
+
+        Route::post('/staff', [AdminReportController::class, 'storeStaffUser'])->name('staff.store');
+        Route::post('/staff/{staffUser}/toggle', [AdminReportController::class, 'toggleStaffUser'])->name('staff.toggle');
+        Route::put('/shop-settings', [AdminReportController::class, 'updateShopSettings'])->name('shop.settings.update');
     });
 
 Route::prefix('manager')

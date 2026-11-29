@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\RestaurantTable;
 use App\Models\Role;
+use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -13,42 +14,56 @@ use Illuminate\Support\Facades\Auth;
 class AuthController extends Controller
 {
     /**
-     * Display the portal home and signed QR table launcher.
+     * Display the Ampara Food Portal multi-shop directory and signed QR table launcher.
      */
     public function home(): View
     {
+        $shops = Shop::query()
+            ->active()
+            ->with([
+                'categories' => fn ($q) => $q->active()->with(['menuItems' => fn ($m) => $m->where('is_available', true)]),
+                'restaurantTables.activeOrder',
+            ])
+            ->withCount(['menuItems', 'orders'])
+            ->orderBy('id')
+            ->get();
+
         $tables = RestaurantTable::query()
-            ->with('activeOrder')
+            ->with(['activeOrder', 'shop'])
+            ->orderBy('shop_id')
             ->orderBy('table_number')
             ->get();
 
         $staffUsers = User::query()
             ->active()
-            ->with('role')
+            ->with(['role', 'shop'])
+            ->orderBy('shop_id')
             ->orderBy('role_id')
             ->get();
 
         return view('welcome', [
+            'shops' => $shops,
             'tables' => $tables,
             'staffUsers' => $staffUsers,
-            'hotelName' => (string) config('hotel.name', 'Odara Food Pvt Limited'),
+            'hotelName' => (string) config('hotel.name', 'Ampara Food Portal'),
         ]);
     }
 
     /**
-     * Show the staff login form.
+     * Show the staff & shop owner login form.
      */
     public function showLoginForm(): View
     {
         $demoUsers = User::query()
             ->active()
-            ->with('role')
+            ->with(['role', 'shop'])
+            ->orderBy('shop_id')
             ->orderBy('role_id')
             ->get();
 
         return view('auth.login', [
             'demoUsers' => $demoUsers,
-            'hotelName' => (string) config('hotel.name', 'Odara Food Pvt Limited'),
+            'hotelName' => (string) config('hotel.name', 'Ampara Food Portal'),
         ]);
     }
 

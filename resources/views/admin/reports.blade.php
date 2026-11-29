@@ -3,15 +3,15 @@
 @section('title', 'Management & Administrative Console — ' . config('hotel.name'))
 
 @section('content')
-<div class="mx-auto max-w-7xl px-4 py-6" x-data="{ tab: 'reports', editItem: null }">
+<div class="mx-auto max-w-7xl px-4 py-6" x-data="{ tab: @js(request('tab', 'reports')), editItem: null }">
 
     <!-- Top Header & Navigation Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
         <div>
             <span class="text-xs font-bold uppercase tracking-wider text-amber-400">
-                Module E &bull; Management &amp; Security Console ({{ $viewer?->hasRole('admin') ? 'Full Admin Access — Unmasked PII' : 'Manager View — Phone PII Masked' }})
+                {{ $shop?->name ?? 'Ampara Food Portal' }} &bull; Shop Owner &amp; Management Console ({{ $viewer?->hasRole('admin') ? 'Owner / Admin — Unmasked PII' : 'Manager View — Phone PII Masked' }})
             </span>
-            <h1 class="mt-1 text-2xl font-extrabold text-white">Shift Ledger, Menu CRUD, Signed QR Tables &amp; Audit Trails</h1>
+            <h1 class="mt-1 text-2xl font-extrabold text-white">Shift Ledger, Master Food Items, Team Accounts, Tables &amp; Audit Trails</h1>
         </div>
 
         <div class="flex flex-wrap gap-2">
@@ -23,12 +23,17 @@
             <button type="button" @click="tab = 'menu'"
                     :class="tab === 'menu' ? 'bg-amber-500 text-slate-950 font-extrabold' : 'bg-slate-800 text-slate-300'"
                     class="rounded-xl px-4 py-2 text-xs transition">
-                🍽️ Menu &amp; Stock CRUD
+                🍽️ Master Foods &amp; Discounts
+            </button>
+            <button type="button" @click="tab = 'staff'"
+                    :class="tab === 'staff' ? 'bg-amber-500 text-slate-950 font-extrabold' : 'bg-slate-800 text-slate-300'"
+                    class="rounded-xl px-4 py-2 text-xs transition">
+                👥 Team &amp; Shop Settings
             </button>
             <button type="button" @click="tab = 'tables'"
                     :class="tab === 'tables' ? 'bg-amber-500 text-slate-950 font-extrabold' : 'bg-slate-800 text-slate-300'"
                     class="rounded-xl px-4 py-2 text-xs transition">
-                📱 Table &amp; QR Generator
+                📱 Master Tables &amp; QR
             </button>
             <button type="button" @click="tab = 'audit'"
                     :class="tab === 'audit' ? 'bg-amber-500 text-slate-950 font-extrabold' : 'bg-slate-800 text-slate-300'"
@@ -231,10 +236,15 @@
                         <label class="block text-slate-400">Description</label>
                         <textarea name="description" rows="2" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white"></textarea>
                     </div>
-                    <div class="grid grid-cols-3 gap-2">
+                    <div class="grid grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-slate-400">Selling Price</label>
+                            <label class="block text-slate-400">Selling Price (LKR)</label>
                             <input type="number" step="0.01" name="price" required value="1500.00"
+                                   class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-amber-400">Item Discount (%)</label>
+                            <input type="number" step="0.01" min="0" max="100" name="discount_percentage" value="0.00"
                                    class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
                         </div>
                         <div>
@@ -284,11 +294,11 @@
                             <input type="hidden" name="category_id" value="{{ $skuItem->category_id }}">
                             <input type="hidden" name="description" value="{{ $skuItem->description }}">
 
-                            <div class="sm:col-span-4">
+                            <div class="sm:col-span-3">
                                 <input type="text" name="name" value="{{ $skuItem->name }}"
                                        class="w-full rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-white">
                                 <div class="mt-1 text-[10px] text-slate-400">
-                                    {{ $skuItem->category?->name }} &bull; Station: {{ strtoupper($skuItem->category?->station ?? 'kitchen') }}
+                                    {{ $skuItem->category?->name }} &bull; Effective: LKR {{ number_format($skuItem->effectivePrice(), 2) }}
                                 </div>
                             </div>
 
@@ -299,13 +309,19 @@
                             </div>
 
                             <div class="sm:col-span-2">
+                                <label class="block text-[10px] text-amber-400">Discount %</label>
+                                <input type="number" step="0.01" min="0" max="100" name="discount_percentage" value="{{ $skuItem->discount_percentage ?? 0 }}"
+                                       class="w-full rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-xs font-mono text-emerald-300">
+                            </div>
+
+                            <div class="sm:col-span-2">
                                 <label class="block text-[10px] text-slate-400">Cost (COGS)</label>
                                 <input type="number" step="0.01" name="cost_price" value="{{ $skuItem->cost_price }}"
                                        class="w-full rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-xs font-mono text-slate-300">
                             </div>
 
-                            <div class="sm:col-span-2">
-                                <label class="block text-[10px] text-slate-400">Stock (-1=Unl)</label>
+                            <div class="sm:col-span-1">
+                                <label class="block text-[10px] text-slate-400">Stock</label>
                                 <input type="number" name="current_stock" value="{{ $skuItem->current_stock }}" min="-1"
                                        class="w-full rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-xs font-mono text-white">
                             </div>
@@ -324,6 +340,164 @@
                                 </button>
                             </div>
                         </form>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2B: Shop Team Accounts (Manager, Staff, Kitchen, Cashier) & Shop Profile Settings -->
+    <div x-show="tab === 'staff'" x-cloak class="mt-6 grid gap-6 lg:grid-cols-12">
+        <!-- Left: Create Shop Employee Account + Update Shop Profile -->
+        <div class="space-y-6 lg:col-span-5">
+            <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-amber-400">Create Shop Employee Account</h2>
+                <p class="mt-1 text-xs text-slate-400">Provision login accounts for your shop's Duty Managers, Sales Assistants, Kitchen Chefs, and Cashiers.</p>
+
+                <form method="POST" action="{{ route('admin.staff.store') }}" class="mt-4 space-y-3 text-xs"
+                      data-confirm-type="success"
+                      data-confirm-badge="New Shop Staff Account"
+                      data-confirm-title="Create This Staff Member Account?"
+                      data-confirm-message="This employee will immediately be able to log into their assigned terminal for your shop."
+                      data-confirm-button="Yes, Create Staff Account">
+                    @csrf
+                    <div>
+                        <label class="block text-slate-400">Employee Full Name *</label>
+                        <input type="text" name="name" required placeholder="e.g., Ruwan Jayasuriya"
+                               class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-400">Login Email *</label>
+                            <input type="email" name="email" required placeholder="cashier@myshop.lk"
+                                   class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-slate-400">Assigned Role *</label>
+                            <select name="role_name" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                                <option value="manager">Manager (Approves Discounts)</option>
+                                <option value="staff">Sales Assistant / Waitstaff</option>
+                                <option value="kitchen">Kitchen / Food Maker (Chef)</option>
+                                <option value="cashier">Cashier &amp; Billing Officer</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-400">Login Password *</label>
+                            <input type="password" name="password" required minlength="6" placeholder="Min 6 characters"
+                                   class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-amber-400">4-Digit Manager PIN (Optional)</label>
+                            <input type="password" name="pin_code" pattern="[0-9]{4}" maxlength="4" placeholder="1234 (For Managers)"
+                                   class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full rounded-xl bg-amber-500 py-2.5 font-extrabold text-slate-950 shadow hover:bg-amber-400">
+                        + Create Shop Employee Account
+                    </button>
+                </form>
+            </div>
+
+            @if ($shop)
+                <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider text-amber-400">Shop Profile &amp; Default Tax / Discount Rates</h2>
+                    <form method="POST" action="{{ route('admin.shop.settings.update') }}" class="mt-4 space-y-3 text-xs"
+                          data-confirm-type="warning"
+                          data-confirm-badge="Shop Profile Update"
+                          data-confirm-title="Save Updated Shop Settings?"
+                          data-confirm-message="These settings update your public Ampara Food Portal storefront and default tax/service rates."
+                          data-confirm-button="Yes, Save Shop Settings">
+                        @csrf
+                        @method('PUT')
+                        <div>
+                            <label class="block text-slate-400">Shop Name</label>
+                            <input type="text" name="name" value="{{ $shop->name }}" required
+                                   class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-slate-400">Ampara Address</label>
+                                <input type="text" name="address" value="{{ $shop->address }}" required
+                                       class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400">Contact Phone</label>
+                                <input type="text" name="phone" value="{{ $shop->phone }}" required
+                                       class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400">Shop Description</label>
+                            <textarea name="description" rows="2" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">{{ $shop->description }}</textarea>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-slate-400">Default VAT %</label>
+                                <input type="number" step="0.01" name="vat_rate" value="{{ $shop->vat_rate }}" required
+                                       class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400">Service Chg %</label>
+                                <input type="number" step="0.01" name="service_charge_rate" value="{{ $shop->service_charge_rate }}" required
+                                       class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white">
+                            </div>
+                            <div>
+                                <label class="block text-slate-400">Max Cashier Disc %</label>
+                                <input type="number" step="0.01" name="max_cashier_discount" value="{{ $shop->max_cashier_discount }}" required
+                                       class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full rounded-xl bg-emerald-500 py-2.5 font-extrabold text-slate-950 shadow hover:bg-emerald-400">
+                            ✓ Save Shop Settings
+                        </button>
+                    </form>
+                </div>
+            @endif
+        </div>
+
+        <!-- Right: Active Shop Staff Roster -->
+        <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl lg:col-span-7">
+            <h2 class="text-base font-extrabold text-white">Shop Team Roster ({{ ($shopStaff ?? collect())->count() }} Accounts)</h2>
+            <p class="text-xs text-slate-400">Owners, Managers, Sales Assistants, Kitchen Chefs, and Cashiers assigned to your shop.</p>
+
+            <div class="mt-4 space-y-3">
+                @foreach ($shopStaff ?? [] as $member)
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-950 p-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-extrabold text-white">{{ $member->name }}</span>
+                                <span class="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-300">
+                                    {{ $member->role?->label ?? $member->role?->name }}
+                                </span>
+                                <span class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase {{ $member->is_active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300' }}">
+                                    {{ $member->is_active ? 'Active' : 'Disabled' }}
+                                </span>
+                            </div>
+                            <div class="mt-1 font-mono text-xs text-slate-400">
+                                Login Email: {{ $member->email }}
+                                @if ($member->pin_code)
+                                    &bull; <span class="text-emerald-400">✓ Manager PIN Configured</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        @if ($member->id !== $viewer?->id)
+                            <form method="POST" action="{{ route('admin.staff.toggle', ['staffUser' => $member->id]) }}"
+                                  data-confirm-type="warning"
+                                  data-confirm-title="Toggle Account Access for {{ $member->name }}?"
+                                  data-confirm-message="This will {{ $member->is_active ? 'disable' : 're-enable' }} login access for this staff member."
+                                  data-confirm-button="Yes, Toggle Status">
+                                @csrf
+                                <button type="submit" class="rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-amber-500">
+                                    {{ $member->is_active ? 'Disable Account' : 'Enable Account' }}
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 @endforeach
             </div>

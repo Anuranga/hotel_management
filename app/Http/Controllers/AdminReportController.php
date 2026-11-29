@@ -11,6 +11,8 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\RestaurantTable;
+use App\Models\Role;
+use App\Models\User;
 use App\Services\OrderBillingService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -18,7 +20,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AdminReportController extends Controller
 {
@@ -27,11 +31,13 @@ class AdminReportController extends Controller
     ) {}
 
     /**
-     * Render the unified Management & Administrative Console (Reports, Menu CRUD, QR Tables, Audit Logs).
+     * Render the unified Shop Owner / Management Console (Reports, Master Menu CRUD, Staff Team, QR Tables, Audit Logs).
      */
     public function index(Request $request): View
     {
         $viewer = $request->user();
+        $shop = $viewer?->shop;
+        $shopId = $viewer?->shop_id;
         $startDate = $request->query('start_date', now()->startOfMonth()->toDateString());
         $endDate = $request->query('end_date', now()->toDateString());
         $shift = (string) $request->query('shift', 'all');
@@ -41,6 +47,9 @@ class AdminReportController extends Controller
 
         $settledOrdersQuery = Order::query()
             ->where('order_status', 'settled')
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->whereBetween('created_at', [$startDateTime, $endDateTime])
             ->with(['restaurantTable', 'discountApprover']);
 
@@ -100,6 +109,9 @@ class AdminReportController extends Controller
             ->values();
 
         $categories = Category::query()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->orderBy('display_order')
             ->with(['menuItems' => function ($query): void {
                 $query->orderBy('name');
@@ -107,15 +119,30 @@ class AdminReportController extends Controller
             ->get();
 
         $menuItems = MenuItem::query()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->with('category')
             ->orderBy('category_id')
             ->orderBy('name')
             ->get();
 
         $tables = RestaurantTable::query()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->with('activeOrder')
             ->orderBy('table_number')
             ->get();
+
+        $shopStaff = User::query()
+            ->when($shopId !== null, fn ($q) => $q->where('shop_id', $shopId))
+            ->with('role')
+            ->orderBy('role_id')
+            ->orderBy('name')
+            ->get();
+
+        $roles = Role::query()->orderBy('id')->get();
 
         $auditLogs = AuditLog::query()
             ->with('user.role')
@@ -131,6 +158,9 @@ class AdminReportController extends Controller
 
         return view('admin.reports', [
             'viewer' => $viewer,
+            'shop' => $shop,
+            'shopStaff' => $shopStaff,
+            'roles' => $roles,
             'filters' => [
                 'start_date' => $startDate,
                 'end_date' => $endDate,
@@ -156,11 +186,13 @@ class AdminReportController extends Controller
     }
 
     /**
-     * Store a new menu Category.
+     * Store a new menu Category for the current shop.
      */
     public function storeCategory(UpsertCategoryRequest $request): JsonResponse|RedirectResponse
     {
-        $category = Category::create($request->validated());
+        $category = Category::create($request->validated() + [
+            'shop_id' => $request->user()?->shop_id,
+        ]);
 
         if ($request->expectsJson()) {
             return response()->json(['message' => 'Category created.', 'category' => $category], 201);
@@ -202,17 +234,19 @@ class AdminReportController extends Controller
     }
 
     /**
-     * Create a new MenuItem.
+     * Create a new MenuItem for the current shop.
      */
     public function storeMenuItem(UpsertMenuItemRequest $request): JsonResponse|RedirectResponse
     {
-        $menuItem = MenuItem::create($request->validated());
+        $menuItem = MenuItem::create($request->validated() + [
+            'shop_id' => $request->user()?->shop_id,
+        ]);
 
         if ($request->expectsJson()) {
             return response()->json(['message' => 'Menu item created.', 'menu_item' => $menuItem], 201);
         }
 
-        return redirect()->back()->with('status', "Menu item '{$menuItem->name}' added.");
+        return redirect()->back()->with('status', "Master food item '{$menuItem->name}' added.");
     }
 
     /**
@@ -269,15 +303,23 @@ class AdminReportController extends Controller
     }
 
     /**
-     * Create a new RestaurantTable with a unique UUID qr_token.
+     * Create a new RestaurantTable with a unique UUID qr_token for the current shop.
      */
     public function storeTable(Request $request): JsonResponse|RedirectResponse
     {
+        $shopId = $request->user()?->shop_id;
+
         $validated = $request->validate([
-            'table_number' => ['required', 'string', 'max:30', 'unique:restaurant_tables,table_number'],
+            'table_number' => [
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('restaurant_tables', 'table_number')->where(fn ($q) => $q->where('shop_id', $shopId)),
+            ],
         ]);
 
         $table = RestaurantTable::create([
+            'shop_id' => $shopId,
             'table_number' => trim(strip_tags((string) $validated['table_number'])),
             'qr_token' => (string) Str::uuid(),
             'status' => 'vacant',
@@ -312,5 +354,78 @@ class AdminReportController extends Controller
         }
 
         return redirect()->back()->with('status', "QR token rotated for Table '{$table->table_number}'.");
+    }
+
+    /**
+     * Allow a Shop Owner / Admin to create new Manager, Sales Assistant, Kitchen, or Cashier accounts for their shop.
+     */
+    public function storeStaffUser(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'role_name' => ['required', Rule::in([Role::MANAGER, Role::STAFF, Role::KITCHEN, Role::CASHIER])],
+            'password' => ['required', 'string', 'min:6'],
+            'pin_code' => ['nullable', 'digits:4'],
+        ]);
+
+        $role = Role::where('name', $validated['role_name'])->firstOrFail();
+
+        User::create([
+            'shop_id' => $request->user()?->shop_id,
+            'role_id' => $role->id,
+            'name' => trim(strip_tags($validated['name'])),
+            'email' => strtolower(trim($validated['email'])),
+            'password' => Hash::make($validated['password']),
+            'pin_code' => ! empty($validated['pin_code']) ? Hash::make($validated['pin_code']) : null,
+            'is_active' => true,
+        ]);
+
+        return redirect()->back()->with('status', "{$role->label} account created for '{$validated['name']}' ({$validated['email']}).");
+    }
+
+    /**
+     * Toggle active status of a shop staff member.
+     */
+    public function toggleStaffUser(Request $request, User $staffUser): RedirectResponse
+    {
+        if ($staffUser->id === $request->user()?->id) {
+            return redirect()->back()->withErrors(['staff' => 'You cannot deactivate your own active owner account.']);
+        }
+
+        $staffUser->update(['is_active' => ! $staffUser->is_active]);
+
+        return redirect()->back()->with('status', "Account status updated for '{$staffUser->name}'.");
+    }
+
+    /**
+     * Update the Shop Owner's shop profile, VAT, Service Charge, and Max Cashier Discount settings.
+     */
+    public function updateShopSettings(Request $request): RedirectResponse
+    {
+        $shop = $request->user()?->shop;
+        abort_if($shop === null, 404, 'No shop profile associated with this account.');
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:3', 'max:140'],
+            'address' => ['required', 'string', 'max:255'],
+            'phone' => ['required', 'string', 'max:20'],
+            'description' => ['nullable', 'string', 'max:600'],
+            'vat_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'service_charge_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'max_cashier_discount' => ['required', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        $shop->update([
+            'name' => trim(strip_tags($validated['name'])),
+            'address' => trim(strip_tags($validated['address'])),
+            'phone' => trim(strip_tags($validated['phone'])),
+            'description' => ! empty($validated['description']) ? trim(strip_tags($validated['description'])) : null,
+            'vat_rate' => round((float) $validated['vat_rate'], 2),
+            'service_charge_rate' => round((float) $validated['service_charge_rate'], 2),
+            'max_cashier_discount' => round((float) $validated['max_cashier_discount'], 2),
+        ]);
+
+        return redirect()->back()->with('status', "Shop settings and tax/discount defaults updated for '{$shop->name}'.");
     }
 }

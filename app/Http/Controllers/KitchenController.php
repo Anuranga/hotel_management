@@ -19,19 +19,21 @@ class KitchenController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         $stationFilter = $request->query('station', 'all');
+        $shopId = $request->user()?->shop_id;
 
         if ($request->expectsJson() || $request->boolean('poll')) {
-            return response()->json($this->buildKdsPayload((string) $stationFilter));
+            return response()->json($this->buildKdsPayload((string) $stationFilter, $shopId));
         }
 
         return view('kitchen.kds', [
-            'initialPayload' => $this->buildKdsPayload((string) $stationFilter),
+            'initialPayload' => $this->buildKdsPayload((string) $stationFilter, $shopId),
             'stationFilter' => $stationFilter,
+            'shop' => $request->user()?->shop,
         ]);
     }
 
     /**
-     * Transition an OrderBatch to 'preparing' (Mark Cooking) or 'ready' (Mark Ready).
+     * Transition an OrderBatch to 'preparing' (Mark Cooking) or 'ready' (Mark Ready / Food Completed).
      */
     public function updateBatchStatus(Request $request, OrderBatch $batch): JsonResponse|RedirectResponse
     {
@@ -61,13 +63,18 @@ class KitchenController extends Controller
 
             if ($newBatchStatus === 'preparing' && in_array($lockedOrder->order_status, ['pending_confirmation', 'confirmed'], true)) {
                 $lockedOrder->update(['order_status' => 'preparing']);
+            } elseif ($newBatchStatus === 'ready') {
+                $allBatchesReady = ! $lockedOrder->batches()->whereNotIn('status', ['ready', 'delivered'])->exists();
+                if ($allBatchesReady && $lockedOrder->bill_requested_at === null) {
+                    $lockedOrder->update(['bill_requested_at' => now()]);
+                }
             }
         });
 
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => "Batch #{$batch->batch_number} updated to {$validated['status']}.",
-                'payload' => $this->buildKdsPayload((string) $request->query('station', 'all')),
+                'payload' => $this->buildKdsPayload((string) $request->query('station', 'all'), $request->user()?->shop_id),
             ]);
         }
 
@@ -107,6 +114,10 @@ class KitchenController extends Controller
 
             if (! $remainingUnready) {
                 $lockedBatch->update(['status' => 'ready']);
+                $allBatchesReady = ! $lockedOrder->batches()->whereNotIn('status', ['ready', 'delivered'])->exists();
+                if ($allBatchesReady && $lockedOrder->bill_requested_at === null) {
+                    $lockedOrder->update(['bill_requested_at' => now()]);
+                }
             } elseif ($validated['item_status'] === 'cooking') {
                 $lockedBatch->update(['status' => 'preparing']);
 
@@ -119,7 +130,7 @@ class KitchenController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => "Item status updated to {$validated['item_status']}.",
-                'payload' => $this->buildKdsPayload((string) $request->query('station', 'all')),
+                'payload' => $this->buildKdsPayload((string) $request->query('station', 'all'), $request->user()?->shop_id),
             ]);
         }
 
@@ -131,12 +142,15 @@ class KitchenController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function buildKdsPayload(string $stationFilter = 'all'): array
+    private function buildKdsPayload(string $stationFilter = 'all', ?int $shopId = null): array
     {
         $batches = OrderBatch::query()
             ->whereIn('status', ['confirmed', 'preparing', 'ready'])
-            ->whereHas('order', function ($query): void {
-                $query->whereIn('order_status', ['confirmed', 'preparing', 'served']);
+            ->whereHas('order', function ($query) use ($shopId): void {
+                $query->whereIn('order_status', ['confirmed', 'preparing', 'served'])
+                    ->when($shopId !== null, function ($q) use ($shopId): void {
+                        $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+                    });
             })
             ->with([
                 'order.restaurantTable',
@@ -164,7 +178,9 @@ class KitchenController extends Controller
             return [
                 'batch_id' => $batch->id,
                 'order_id' => $batch->order_id,
-                'table_number' => $batch->order?->restaurantTable?->table_number ?? 'N/A',
+                'order_type' => $batch->order?->order_type ?? 'dine_in',
+                'delivery_notes' => $batch->order?->delivery_notes,
+                'table_number' => $batch->order?->restaurantTable?->table_number ?? 'ONLINE',
                 'batch_number' => $batch->batch_number,
                 'batch_status' => $batch->status,
                 'elapsed_human' => $batch->created_at?->diffForHumans(null, true) ?? 'Just now',

@@ -33,7 +33,12 @@ class StaffOrderController extends Controller
             return response()->json($this->buildDashboardPayload($request));
         }
 
+        $shopId = $request->user()?->shop_id;
+
         $categories = Category::query()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->active()
             ->with(['menuItems' => function ($query): void {
                 $query->where('is_available', true)->orderBy('name');
@@ -41,6 +46,9 @@ class StaffOrderController extends Controller
             ->get();
 
         $tables = RestaurantTable::query()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->with('activeOrder')
             ->orderBy('table_number')
             ->get();
@@ -49,31 +57,42 @@ class StaffOrderController extends Controller
             'initialPayload' => $this->buildDashboardPayload($request),
             'categories' => $categories,
             'tables' => $tables,
+            'shop' => $request->user()?->shop,
         ]);
     }
 
     /**
-     * Allow a Sales Assistant to create a new table order directly for customers without a QR smartphone.
+     * Allow a Sales Assistant or Shop Owner to create a new table or takeaway order directly for walk-in customers.
      */
     public function createWalkInOrder(PlaceOrderRequest $request): JsonResponse|RedirectResponse
     {
         $validated = $request->validated();
 
         /** @var Order $order */
-        $order = DB::transaction(function () use ($validated): Order {
+        $order = DB::transaction(function () use ($validated, $request): Order {
             $table = RestaurantTable::query()
+                ->with('shop')
                 ->whereKey($validated['restaurant_table_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $shop = $table->shop ?? $request->user()?->shop;
+            $shopId = $table->shop_id ?? $request->user()?->shop_id;
+            $orderType = $validated['order_type'] ?? ($table->table_number === 'ONLINE-TAKEAWAY' ? 'takeaway' : 'dine_in');
+
             $order = Order::create([
+                'shop_id' => $shopId,
                 'restaurant_table_id' => $table->id,
+                'order_type' => $orderType,
                 'session_token' => (string) Str::uuid(),
                 'customer_name' => $validated['customer_name'],
                 'customer_phone' => $validated['customer_phone'],
+                'delivery_notes' => $validated['delivery_notes'] ?? null,
                 'order_status' => 'confirmed',
-                'vat_rate' => (float) config('hotel.vat_rate', 18.00),
-                'service_charge_rate' => (float) config('hotel.service_charge_rate', 10.00),
+                'vat_rate' => $shop ? (float) $shop->vat_rate : (float) config('hotel.vat_rate', 18.00),
+                'service_charge_rate' => $orderType === 'takeaway'
+                    ? 0.00
+                    : ($shop ? (float) $shop->service_charge_rate : (float) config('hotel.service_charge_rate', 10.00)),
                 'payment_method' => 'unpaid',
             ]);
 
@@ -85,7 +104,9 @@ class StaffOrderController extends Controller
 
             $this->billingService->attachItemsToBatchWithLock($order, $batch, $validated['items']);
 
-            $table->update(['status' => 'occupied']);
+            if ($table->table_number !== 'ONLINE-TAKEAWAY') {
+                $table->update(['status' => 'occupied']);
+            }
 
             return $this->billingService->recalculateOrder($order);
         });
@@ -314,10 +335,15 @@ class StaffOrderController extends Controller
     private function buildDashboardPayload(Request $request): array
     {
         $viewer = $request->user();
+        $shopId = $viewer?->shop_id;
 
         $activeOrders = Order::query()
             ->active()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->with([
+                'shop',
                 'restaurantTable',
                 'batches.items.menuItem.category',
             ])
@@ -332,8 +358,11 @@ class StaffOrderController extends Controller
 
             return [
                 'id' => $order->id,
+                'shop_name' => $order->shop?->name ?? 'Ampara Food Shop',
+                'order_type' => $order->order_type ?? 'dine_in',
+                'delivery_notes' => $order->delivery_notes,
                 'table_id' => $order->restaurant_table_id,
-                'table_number' => $order->restaurantTable?->table_number ?? 'N/A',
+                'table_number' => $order->restaurantTable?->table_number ?? 'ONLINE',
                 'customer_name' => $order->customer_name,
                 'customer_phone' => $order->displayPhoneFor($viewer),
                 'order_status' => $order->order_status,

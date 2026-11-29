@@ -55,13 +55,13 @@
                  }">
 
                 <div>
-                    <!-- Ticket Header: Table Number & Batch Number -->
+                    <!-- Ticket Header: Table Number / Takeaway & Batch Number -->
                     <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <span class="rounded-xl bg-amber-500 px-3 py-1 text-base font-extrabold text-slate-950"
-                                  x-text="'TABLE ' + card.table_number"></span>
+                                  x-text="card.order_type === 'takeaway' ? '🛍️ TAKEAWAY' : 'TABLE ' + card.table_number"></span>
                             <span class="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-extrabold text-white"
-                                  x-text="'BATCH #' + card.batch_number"></span>
+                                  x-text="'ORDER #' + card.order_id + ' • BATCH #' + card.batch_number"></span>
                         </div>
 
                         <div class="text-right">
@@ -124,20 +124,20 @@
                     </div>
                 </div>
 
-                <!-- Batch-Level Toggle Buttons: Mark Cooking -> Mark Ready -->
+                <!-- Batch-Level Toggle Buttons: Mark Cooking -> Mark Ready / Food Completed -->
                 <div class="mt-4 grid grid-cols-2 gap-2 border-t border-slate-800 pt-4">
                     <button type="button"
                             @click="toggleBatch(card, 'preparing')"
                             :disabled="card.batch_status === 'preparing' || card.batch_status === 'ready'"
                             class="rounded-xl border border-purple-500/40 bg-purple-500/20 py-2.5 text-xs font-extrabold text-purple-200 transition hover:bg-purple-500 hover:text-slate-950 disabled:opacity-40">
-                        🔥 Mark Cooking
+                        🔥 Start Cooking
                     </button>
 
                     <button type="button"
                             @click="toggleBatch(card, 'ready')"
                             :disabled="card.batch_status === 'ready'"
                             class="rounded-xl bg-emerald-500 py-2.5 text-xs font-extrabold text-slate-950 shadow transition hover:bg-emerald-400 disabled:opacity-40">
-                        ✓ Mark Ready
+                        ✓ Food Completed (Send to Cashier)
                     </button>
                 </div>
             </div>

@@ -39,6 +39,10 @@ class PlaceOrderRequest extends FormRequest
         $this->merge([
             'customer_name' => trim(strip_tags((string) $this->input('customer_name', ''))),
             'customer_phone' => preg_replace('/\s+/', '', strip_tags((string) $this->input('customer_phone', ''))),
+            'order_type' => $this->input('order_type') ?: 'dine_in',
+            'delivery_notes' => $this->input('delivery_notes') !== null && $this->input('delivery_notes') !== ''
+                ? trim(strip_tags((string) $this->input('delivery_notes')))
+                : null,
             'items' => $items,
         ]);
     }
@@ -51,9 +55,12 @@ class PlaceOrderRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'shop_id' => ['nullable', 'integer', 'exists:shops,id'],
             'restaurant_table_id' => ['required', 'integer', 'exists:restaurant_tables,id'],
+            'order_type' => ['nullable', 'string', 'in:dine_in,takeaway,online_pickup'],
             'customer_name' => ['required', 'string', 'min:2', 'max:100'],
             'customer_phone' => ['required', 'string', 'max:20', 'regex:/^(?:0|94|\+94)?7[0-9]{8}$/'],
+            'delivery_notes' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:50'],

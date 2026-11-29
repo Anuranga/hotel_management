@@ -42,10 +42,18 @@ class UpsertCategoryRequest extends FormRequest
     {
         $category = $this->route('category');
         $categoryId = $category instanceof Category ? $category->id : $category;
+        $shopId = $this->user()?->shop_id;
 
         return [
             'name' => ['required', 'string', 'max:100'],
-            'slug' => ['required', 'string', 'max:120', Rule::unique('categories', 'slug')->ignore($categoryId)],
+            'slug' => [
+                'required',
+                'string',
+                'max:120',
+                Rule::unique('categories', 'slug')
+                    ->where(fn ($q) => $q->where('shop_id', $shopId))
+                    ->ignore($categoryId),
+            ],
             'station' => ['required', Rule::in(['kitchen', 'bar'])],
             'display_order' => ['required', 'integer', 'min:0', 'max:1000'],
             'is_active' => ['required', 'boolean'],

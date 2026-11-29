@@ -14,41 +14,65 @@
     <!-- Header Card -->
     <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <span class="rounded-lg bg-amber-500 px-3 py-1 text-xs font-extrabold text-slate-950">
-                    TABLE <span x-text="order.table_number"></span>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('home') }}" class="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-bold text-slate-300 hover:border-amber-500">
+                    &larr; Portal
+                </a>
+                <span class="rounded-lg bg-amber-500 px-3 py-1 text-xs font-extrabold text-slate-950"
+                      x-text="order.order_type === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' + order.table_number">
                 </span>
-                <span class="text-xs font-mono text-slate-400">ORDER #<span x-text="order.id"></span></span>
+                <span class="text-xs font-mono font-bold text-slate-300">ORDER #<span x-text="order.id"></span></span>
             </div>
 
             <div class="flex items-center gap-2">
+                <a href="{{ route('customer.orders') }}" class="rounded-lg border border-sky-500/40 bg-sky-500/10 px-2.5 py-1 text-xs font-bold text-sky-300">
+                    All My Orders
+                </a>
                 <span class="inline-block h-2 w-2 rounded-full bg-emerald-400 animate-ping" x-show="order.order_status !== 'settled'"></span>
                 <span class="rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider"
                       :class="statusBadgeClass(order.order_status)"
-                      x-text="order.order_status.replace('_', ' ')"></span>
+                      x-text="humanStatusLabel()"></span>
             </div>
         </div>
 
-        <h1 class="mt-3 text-xl font-extrabold text-white">
-            Guest: <span x-text="order.customer_name"></span>
-        </h1>
-        <p class="text-xs text-slate-400">
-            Phone: <span x-text="order.customer_phone_masked"></span> &bull; Auto-refreshing every 4 seconds
-        </p>
+        <div class="mt-3">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400" x-text="order.shop_name"></span>
+            <h1 class="text-xl font-extrabold text-white">
+                Customer: <span x-text="order.customer_name"></span>
+            </h1>
+            <p class="text-xs text-slate-400">
+                Phone: <span x-text="order.customer_phone_masked"></span> &bull; Live status synced every 4 seconds
+            </p>
+            <p x-show="order.delivery_notes" class="mt-1 text-xs font-semibold text-amber-300" x-text="'Order Note: ' + order.delivery_notes"></p>
+        </div>
 
-        <!-- Order Progress Bar -->
-        <div class="mt-5 grid grid-cols-4 gap-2 text-center text-[11px] font-semibold">
+        <!-- Dynamic Live Status Explanation Banner -->
+        <div class="mt-4 rounded-2xl border p-3.5 text-xs font-semibold"
+             :class="{
+                 'border-amber-500/40 bg-amber-500/10 text-amber-200': order.order_status === 'pending_confirmation',
+                 'border-sky-500/40 bg-sky-500/10 text-sky-200': order.order_status === 'confirmed' && !order.is_food_ready,
+                 'border-purple-500/40 bg-purple-500/10 text-purple-200': order.order_status === 'preparing' && !order.is_food_ready,
+                 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200': order.is_food_ready || order.order_status === 'served' || order.order_status === 'settled'
+             }">
+            <span x-text="statusDescription()"></span>
+        </div>
+
+        <!-- 5-Step Order Progress Bar (Pending -> Accepted -> Kitchen Processing -> Food Completed -> Takeaway / Bill Completed) -->
+        <div class="mt-4 grid grid-cols-5 gap-1.5 text-center text-[10px] font-bold">
             <div class="rounded-xl p-2" :class="stepActive(1) ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-950 text-slate-500'">
-                1. Pending
+                1. Pending Order
             </div>
             <div class="rounded-xl p-2" :class="stepActive(2) ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-slate-950 text-slate-500'">
-                2. Confirmed
+                2. Owner Accepted
             </div>
             <div class="rounded-xl p-2" :class="stepActive(3) ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' : 'bg-slate-950 text-slate-500'">
-                3. Preparing
+                3. Kitchen Processing
             </div>
             <div class="rounded-xl p-2" :class="stepActive(4) ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-950 text-slate-500'">
-                4. Served / Settled
+                4. Food Completed
+            </div>
+            <div class="rounded-xl p-2" :class="stepActive(5) ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'bg-slate-950 text-slate-500'">
+                5. Takeaway / Settled
             </div>
         </div>
     </div>
@@ -221,7 +245,16 @@ function liveOrderTracker(config) {
                 .then(res => res.ok ? res.json() : null)
                 .then(data => {
                     if (data && data.id) {
+                        const prevStatus = this.order.order_status;
+                        const prevReady = this.order.is_food_ready;
                         this.order = data;
+                        if ((data.order_status !== prevStatus || data.is_food_ready !== prevReady) && window.hotelNotify) {
+                            window.hotelNotify({
+                                type: 'success',
+                                title: 'Live Order Update',
+                                message: this.statusDescription()
+                            });
+                        }
                     }
                 })
                 .catch(() => {});
@@ -229,15 +262,49 @@ function liveOrderTracker(config) {
         },
 
         stepActive(step) {
-            const map = {
-                'pending_confirmation': 1,
-                'confirmed': 2,
-                'preparing': 3,
-                'served': 4,
-                'settled': 4,
-                'cancelled': 0
-            };
-            return (map[this.order.order_status] || 0) >= step;
+            if (this.order.order_status === 'cancelled') return false;
+            if (this.order.order_status === 'settled') return step <= 5;
+            if (this.order.is_food_ready || this.order.order_status === 'served') return step <= 4;
+            if (this.order.order_status === 'preparing') return step <= 3;
+            if (this.order.order_status === 'confirmed') return step <= 2;
+            return step <= 1;
+        },
+
+        humanStatusLabel() {
+            if (this.order.order_status === 'settled') {
+                return this.order.order_type === 'takeaway' ? 'COMPLETED & TAKEAWAY READY' : 'COMPLETED & SETTLED';
+            }
+            if (this.order.is_food_ready || this.order.order_status === 'served') {
+                return 'FOOD COMPLETED • AT CASHIER';
+            }
+            if (this.order.order_status === 'preparing') {
+                return 'KITCHEN PROCESSING';
+            }
+            if (this.order.order_status === 'confirmed') {
+                return 'ACCEPTED BY SHOP';
+            }
+            if (this.order.order_status === 'pending_confirmation') {
+                return 'PENDING ACCEPTANCE';
+            }
+            return this.order.order_status.replace('_', ' ');
+        },
+
+        statusDescription() {
+            if (this.order.order_status === 'settled') {
+                return this.order.order_type === 'takeaway'
+                    ? '✓ Your takeaway order and bill are completed! Thank you for ordering.'
+                    : '✓ Your order and bill have been completed and settled.';
+            }
+            if (this.order.is_food_ready || this.order.order_status === 'served') {
+                return '🍱 The kitchen has completed preparing your food and sent it to the Cashier for takeaway / final billing!';
+            }
+            if (this.order.order_status === 'preparing') {
+                return '🔥 The kitchen chef is actively cooking and preparing your food items right now.';
+            }
+            if (this.order.order_status === 'confirmed') {
+                return '✓ The shop owner has accepted your order and dispatched it to the kitchen.';
+            }
+            return '⏳ Your pending order has been sent to the shop owner. Waiting for acceptance...';
         },
 
         statusBadgeClass(status) {

@@ -6,6 +6,7 @@ use Database\Factories\RestaurantTableFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\URL;
@@ -19,6 +20,7 @@ class RestaurantTable extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'shop_id',
         'table_number',
         'qr_token',
         'status',
@@ -30,6 +32,16 @@ class RestaurantTable extends Model
     protected $attributes = [
         'status' => 'vacant',
     ];
+
+    /**
+     * Shop owning this table.
+     *
+     * @return BelongsTo<Shop, $this>
+     */
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
+    }
 
     /**
      * Orders placed at this restaurant table.

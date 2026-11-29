@@ -31,10 +31,16 @@ class CashierBillingController extends Controller
     public function index(Request $request): View
     {
         $viewer = $request->user();
+        $shop = $viewer?->shop;
+        $shopId = $viewer?->shop_id;
 
         $activeOrders = Order::query()
             ->active()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->with([
+                'shop',
                 'restaurantTable',
                 'batches.items.menuItem.category',
                 'discountApprover',
@@ -45,7 +51,11 @@ class CashierBillingController extends Controller
 
         $recentSettledOrders = Order::query()
             ->settled()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->with([
+                'shop',
                 'restaurantTable',
                 'batches.items.menuItem.category',
                 'discountApprover',
@@ -60,10 +70,13 @@ class CashierBillingController extends Controller
         if ($selectedOrderId) {
             $selectedOrder = $activeOrders->firstWhere('id', $selectedOrderId)
                 ?? $recentSettledOrders->firstWhere('id', $selectedOrderId)
-                ?? Order::with(['restaurantTable', 'batches.items.menuItem.category', 'discountApprover'])->find($selectedOrderId);
+                ?? Order::with(['shop', 'restaurantTable', 'batches.items.menuItem.category', 'discountApprover'])->find($selectedOrderId);
         }
 
         $categories = Category::query()
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
             ->active()
             ->with(['menuItems' => function ($query): void {
                 $query->where('is_available', true)->orderBy('name');
@@ -76,8 +89,9 @@ class CashierBillingController extends Controller
             'selectedOrder' => $selectedOrder,
             'categories' => $categories,
             'viewer' => $viewer,
-            'maxStandardDiscount' => (float) config('hotel.max_cashier_discount_percentage', 10.00),
-            'hotelName' => (string) config('hotel.name', 'Odara Food Pvt Limited'),
+            'shop' => $shop,
+            'maxStandardDiscount' => $shop ? (float) $shop->max_cashier_discount : (float) config('hotel.max_cashier_discount_percentage', 10.00),
+            'hotelName' => $selectedOrder?->shop?->name ?? $shop?->name ?? (string) config('hotel.name', 'Ampara Food Portal'),
         ]);
     }
 

@@ -207,13 +207,13 @@
                 <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
                         <div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-extrabold text-slate-950">
-                                    TABLE {{ $selectedOrder->restaurantTable?->table_number }}
+                                    {{ ($selectedOrder->order_type ?? 'dine_in') === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' . $selectedOrder->restaurantTable?->table_number }}
                                 </span>
                                 @if ($selectedOrder->bill_requested_at || $selectedOrder->order_status === 'served')
                                     <span class="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
-                                        ✓ Confirmed by Sales Assistant
+                                        ✓ Food Completed &amp; Sent to Cashier
                                     </span>
                                 @else
                                     <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
@@ -418,7 +418,7 @@
                                 <button type="button"
                                         @click="confirmCashierAction('settle', $el.closest('form'), @js(route('cashier.orders.settle', ['order' => $selectedOrder->id])))"
                                         class="grow rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-400">
-                                    ✓ Settle Invoice &amp; Dispatch SMS Receipt
+                                    ✓ Complete Order ({{ ($selectedOrder->order_type ?? 'dine_in') === 'takeaway' ? 'Takeaway Ready' : 'Dine-In Settled' }}) &amp; Send Receipt
                                 </button>
                             </div>
                         </form>

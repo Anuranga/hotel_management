@@ -35,7 +35,7 @@ class CustomerOrderController extends Controller
 
         $table = RestaurantTable::query()
             ->where('qr_token', $qr_token)
-            ->with('activeOrder')
+            ->with(['activeOrder', 'shop'])
             ->firstOrFail();
 
         $cookieName = (string) config('hotel.table_session_cookie', 'hotel_table_session_token');
@@ -50,22 +50,28 @@ class CustomerOrderController extends Controller
         }
 
         $categories = Category::query()
+            ->when($table->shop_id !== null, function ($q) use ($table): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $table->shop_id)->orWhereNull('shop_id'));
+            })
             ->active()
             ->with(['menuItems' => function ($query): void {
                 $query->orderBy('name');
             }])
             ->get();
 
+        $shop = $table->shop;
+
         return view('guest.menu', [
+            'shop' => $shop,
             'table' => $table,
             'categories' => $categories,
-            'vatRate' => (float) config('hotel.vat_rate', 18.00),
-            'serviceChargeRate' => (float) config('hotel.service_charge_rate', 10.00),
+            'vatRate' => $shop ? (float) $shop->vat_rate : (float) config('hotel.vat_rate', 18.00),
+            'serviceChargeRate' => $shop ? (float) $shop->service_charge_rate : (float) config('hotel.service_charge_rate', 10.00),
         ]);
     }
 
     /**
-     * Place the initial order for a table inside a database transaction with pessimistic row locking.
+     * Place the initial order for a table or online/takeaway shop counter inside a database transaction with pessimistic row locking.
      */
     public function placeOrder(PlaceOrderRequest $request): JsonResponse|RedirectResponse
     {
@@ -74,20 +80,32 @@ class CustomerOrderController extends Controller
         /** @var Order $order */
         $order = DB::transaction(function () use ($validated): Order {
             $table = RestaurantTable::query()
+                ->with('shop')
                 ->whereKey($validated['restaurant_table_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $shop = $table->shop;
+            $shopId = $validated['shop_id'] ?? $table->shop_id;
+            $orderType = $validated['order_type'] ?? ($table->table_number === 'ONLINE-TAKEAWAY' ? 'takeaway' : 'dine_in');
             $sessionToken = (string) Str::uuid();
 
+            $vatRate = $shop ? (float) $shop->vat_rate : (float) config('hotel.vat_rate', 18.00);
+            $serviceChargeRate = $orderType === 'takeaway' || $orderType === 'online_pickup'
+                ? 0.00
+                : ($shop ? (float) $shop->service_charge_rate : (float) config('hotel.service_charge_rate', 10.00));
+
             $order = Order::create([
+                'shop_id' => $shopId,
                 'restaurant_table_id' => $table->id,
+                'order_type' => $orderType,
                 'session_token' => $sessionToken,
                 'customer_name' => $validated['customer_name'],
                 'customer_phone' => $validated['customer_phone'],
+                'delivery_notes' => $validated['delivery_notes'] ?? null,
                 'order_status' => 'pending_confirmation',
-                'vat_rate' => (float) config('hotel.vat_rate', 18.00),
-                'service_charge_rate' => (float) config('hotel.service_charge_rate', 10.00),
+                'vat_rate' => $vatRate,
+                'service_charge_rate' => $serviceChargeRate,
                 'payment_method' => 'unpaid',
             ]);
 
@@ -99,7 +117,9 @@ class CustomerOrderController extends Controller
 
             $this->billingService->attachItemsToBatchWithLock($order, $batch, $validated['items']);
 
-            $table->update(['status' => 'occupied']);
+            if ($table->table_number !== 'ONLINE-TAKEAWAY') {
+                $table->update(['status' => 'occupied']);
+            }
 
             return $this->billingService->recalculateOrder($order);
         });
@@ -196,6 +216,7 @@ class CustomerOrderController extends Controller
     public function liveStatus(Request $request, Order $order): View|JsonResponse
     {
         $order->load([
+            'shop',
             'restaurantTable',
             'batches.items.menuItem.category',
         ]);
@@ -205,6 +226,9 @@ class CustomerOrderController extends Controller
         }
 
         $categories = Category::query()
+            ->when($order->shop_id !== null, function ($q) use ($order): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $order->shop_id)->orWhereNull('shop_id'));
+            })
             ->active()
             ->with(['menuItems' => function ($query): void {
                 $query->where('is_available', true)->orderBy('name');
@@ -295,18 +319,27 @@ class CustomerOrderController extends Controller
      */
     private function formatLiveOrderPayload(Order $order): array
     {
-        $order->loadMissing(['restaurantTable', 'batches.items.menuItem.category']);
+        $order->loadMissing(['shop', 'restaurantTable', 'batches.items.menuItem.category']);
 
         $grossSubtotal = (float) $order->gross_subtotal;
         $discountAmount = (float) $order->discount_amount;
         $netTaxable = max(0.0, round($grossSubtotal - $discountAmount, 2));
+        $allBatchesReadyOrDelivered = $order->batches->isNotEmpty()
+            && $order->batches->every(fn (OrderBatch $b): bool => in_array($b->status, ['ready', 'delivered'], true));
 
         return [
             'id' => $order->id,
+            'shop_name' => $order->shop?->name ?? config('hotel.name', 'Ampara Food Portal'),
+            'shop_phone' => $order->shop?->phone,
+            'shop_address' => $order->shop?->address,
+            'order_type' => $order->order_type ?? 'dine_in',
+            'delivery_notes' => $order->delivery_notes,
             'table_number' => $order->restaurantTable?->table_number,
             'customer_name' => $order->customer_name,
             'customer_phone_masked' => $order->maskedPhone(),
             'order_status' => $order->order_status,
+            'is_food_ready' => $allBatchesReadyOrDelivered || in_array($order->order_status, ['served', 'settled'], true),
+            'is_sent_to_cashier' => $order->bill_requested_at !== null || in_array($order->order_status, ['served', 'settled'], true),
             'payment_method' => $order->payment_method,
             'gross_subtotal' => number_format($grossSubtotal, 2, '.', ''),
             'discount_percentage' => number_format((float) $order->discount_percentage, 2, '.', ''),

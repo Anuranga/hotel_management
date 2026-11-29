@@ -20,6 +20,7 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        'shop_id',
         'role_id',
         'name',
         'email',
@@ -57,6 +58,16 @@ class User extends Authenticatable
             'pin_code' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Shop that this user belongs to (nullable for global admin).
+     *
+     * @return BelongsTo<Shop, $this>
+     */
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
     }
 
     /**

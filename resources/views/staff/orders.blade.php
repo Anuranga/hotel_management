@@ -57,7 +57,7 @@
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded-lg bg-amber-500 px-3 py-1 text-sm font-extrabold text-slate-950"
-                                      x-text="'TABLE ' + order.table_number"></span>
+                                      x-text="order.order_type === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' + order.table_number"></span>
                                 <span class="font-mono text-xs text-slate-400" x-text="'#' + order.id"></span>
                                 <span class="text-xs text-slate-500" x-text="order.created_at_human"></span>
                             </div>
@@ -65,6 +65,7 @@
                                 <span x-text="order.customer_name"></span>
                                 <span class="ml-2 font-mono text-xs text-slate-400" x-text="order.customer_phone"></span>
                             </div>
+                            <div x-show="order.delivery_notes" class="mt-1 text-xs font-semibold text-amber-300" x-text="'Note: ' + order.delivery_notes"></div>
                         </div>
 
                         <div class="text-right">
@@ -85,7 +86,7 @@
                         <button type="button"
                                 @click="confirmOrder(order)"
                                 class="w-full rounded-2xl bg-amber-500 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-400">
-                            ✓ Acknowledge &amp; Confirm Order (Route to Kitchen &amp; Bar)
+                            ✓ Accept &amp; Proceed Order (Notify Customer &amp; Route to Kitchen)
                         </button>
                     </div>
 
@@ -378,8 +379,15 @@ function staffQueueApp(config) {
             .then(res => res.ok ? res.json() : null)
             .then(data => {
                 if (!data) return;
-                if (data.pending_confirmation_count > this.lastPendingCount && this.soundEnabled) {
-                    this.playChime();
+                if (data.pending_confirmation_count > this.lastPendingCount) {
+                    if (this.soundEnabled) this.playChime();
+                    if (window.hotelNotify) {
+                        window.hotelNotify({
+                            type: 'warning',
+                            title: '🔔 New Pending Order Received!',
+                            message: `You have ${data.pending_confirmation_count} pending customer order(s) waiting for Shop Owner / Staff acceptance.`
+                        });
+                    }
                 }
                 this.lastPendingCount = data.pending_confirmation_count;
                 this.payload = data;

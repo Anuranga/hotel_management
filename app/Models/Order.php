@@ -21,10 +21,13 @@ class Order extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'shop_id',
         'restaurant_table_id',
+        'order_type',
         'session_token',
         'customer_name',
         'customer_phone',
+        'delivery_notes',
         'order_status',
         'gross_subtotal',
         'discount_percentage',
@@ -46,6 +49,7 @@ class Order extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'order_type' => 'dine_in',
         'order_status' => 'pending_confirmation',
         'gross_subtotal' => 0.00,
         'discount_percentage' => 0.00,
@@ -77,6 +81,16 @@ class Order extends Model
             'bill_requested_at' => 'datetime',
             'settled_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Shop where this order was placed.
+     *
+     * @return BelongsTo<Shop, $this>
+     */
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
     }
 
     /**

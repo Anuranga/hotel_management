@@ -194,7 +194,7 @@ class OrderBillingService
             /** @var MenuItem $menuItem */
             $menuItem = $lockedMenuItems->get((int) $line['menu_item_id']);
             $qty = (int) $line['quantity'];
-            $unitPrice = round((float) $menuItem->price, 2);
+            $unitPrice = $menuItem->effectivePrice();
             $totalPrice = round($unitPrice * $qty, 2);
 
             $orderItem = OrderItem::create([

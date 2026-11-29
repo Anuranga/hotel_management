@@ -6,6 +6,7 @@ use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
@@ -17,6 +18,7 @@ class Category extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'shop_id',
         'name',
         'slug',
         'station',
@@ -32,6 +34,16 @@ class Category extends Model
         'display_order' => 0,
         'is_active' => true,
     ];
+
+    /**
+     * Shop owning this category.
+     *
+     * @return BelongsTo<Shop, $this>
+     */
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
+    }
 
     /**
      * @return array<string, string>

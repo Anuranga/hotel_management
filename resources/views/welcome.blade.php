@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', $hotelName . ' — QR Billing & Order Management System')
+@section('title', 'Ampara Food Portal — Multi-Shop Food Ordering, QR POS & KDS Suite')
 
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-10" x-data="qrScannerPortal()">
@@ -8,28 +8,36 @@
         <div class="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
             <div>
                 <span class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-300">
-                    Production Hotel QR POS &amp; KDS Suite
+                    Ampara District Multi-Shop Food Portal &amp; QR POS Suite
                 </span>
                 <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                    {{ $hotelName }}
+                    Ampara Food Portal
                 </h1>
                 <p class="mt-2 max-w-2xl text-sm text-slate-400">
-                    Tamper-proof Signed QR Guest Self-Service, Real-Time Handheld Staff Queue, Kitchen Display System (KDS), Pessimistic-Locked Cashier Settlement with Manager PIN Override, and Shift Financial &amp; Audit Consoles.
+                    Select any registered Ampara food shop to order Rice, Mixed Rice, Kottu, Curries &amp; Beverages online for Takeaway or Dine-In, track live kitchen preparation &amp; billing status, or register your own food shop with dedicated Manager, Staff, Kitchen &amp; Cashier accounts.
                 </p>
             </div>
-            <div class="flex flex-wrap gap-3">
+            <div class="flex flex-wrap gap-2.5">
+                <a href="{{ route('shops.register') }}"
+                   class="rounded-xl border border-amber-500 bg-amber-500/15 px-4 py-2.5 text-xs font-extrabold text-amber-300 shadow transition hover:bg-amber-500 hover:text-slate-950">
+                    🏪 Register Your Food Shop
+                </a>
+                <a href="{{ route('customer.orders') }}"
+                   class="rounded-xl border border-sky-500/50 bg-sky-500/15 px-4 py-2.5 text-xs font-extrabold text-sky-300 shadow transition hover:bg-sky-500 hover:text-slate-950">
+                    🔎 Track My Order
+                </a>
                 <button type="button"
                         @click="openScanner()"
-                        class="rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-5 py-2.5 text-sm font-bold text-emerald-300 shadow transition hover:bg-emerald-500 hover:text-slate-950">
-                    📷 Scan Table QR Code
+                        class="rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-4 py-2.5 text-xs font-extrabold text-emerald-300 shadow transition hover:bg-emerald-500 hover:text-slate-950">
+                    📷 Scan Table QR
                 </button>
                 @auth
-                    <a href="{{ route('staff.dashboard') }}" class="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow transition hover:bg-amber-400">
-                        Open Active Terminal
+                    <a href="{{ route('staff.dashboard') }}" class="rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-400">
+                        Open Shop Terminal ({{ auth()->user()->shop?->name ?? 'Staff' }})
                     </a>
                 @else
-                    <a href="{{ route('login') }}" class="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow transition hover:bg-amber-400">
-                        Staff / Terminal Login
+                    <a href="{{ route('login') }}" class="rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-400">
+                        Shop Owner / Staff Login
                     </a>
                 @endauth
             </div>
@@ -37,28 +45,100 @@
 
         <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <a href="{{ route('staff.dashboard') }}" class="group rounded-2xl border border-slate-800 bg-slate-900/60 p-5 transition hover:border-amber-500/50">
-                <div class="text-xs font-semibold uppercase tracking-wider text-amber-400">Module B</div>
-                <div class="mt-1 text-lg font-bold text-white group-hover:text-amber-300">Sales Assistant Queue</div>
-                <p class="mt-1 text-xs text-slate-400">3s live polling, Web Audio chime, 1-tap order confirmation, verbal add-ons, and batch delivery.</p>
+                <div class="text-xs font-semibold uppercase tracking-wider text-amber-400">1. Shop Owner &amp; Staff Queue</div>
+                <div class="mt-1 text-lg font-bold text-white group-hover:text-amber-300">Accept Online &amp; Table Orders</div>
+                <p class="mt-1 text-xs text-slate-400">Instant audio notification when a customer places a pending order; 1-tap accept &amp; route to Kitchen.</p>
             </a>
 
             <a href="{{ route('kitchen.display') }}" class="group rounded-2xl border border-slate-800 bg-slate-900/60 p-5 transition hover:border-emerald-500/50">
-                <div class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Module C</div>
-                <div class="mt-1 text-lg font-bold text-white group-hover:text-emerald-300">Kitchen Display (KDS)</div>
-                <p class="mt-1 text-xs text-slate-400">Zero-financial chef station grouped by Table &amp; Batch with Mark Cooking &rarr; Mark Ready toggles.</p>
+                <div class="text-xs font-semibold uppercase tracking-wider text-emerald-400">2. Kitchen / Food Maker KDS</div>
+                <div class="mt-1 text-lg font-bold text-white group-hover:text-emerald-300">Prepare &amp; Complete Food</div>
+                <p class="mt-1 text-xs text-slate-400">Chef marks order as Processing (Cooking) &rarr; Food Completed (Ready) and dispatches to Cashier.</p>
             </a>
 
             <a href="{{ route('cashier.billing') }}" class="group rounded-2xl border border-slate-800 bg-slate-900/60 p-5 transition hover:border-sky-500/50">
-                <div class="text-xs font-semibold uppercase tracking-wider text-sky-400">Module D</div>
-                <div class="mt-1 text-lg font-bold text-white group-hover:text-sky-300">Cashier Settlement</div>
-                <p class="mt-1 text-xs text-slate-400">Unified batch billing, Manager PIN gate (&gt;10% discount), SMS digital receipt &amp; 80mm thermal print.</p>
+                <div class="text-xs font-semibold uppercase tracking-wider text-sky-400">3. Cashier &amp; Takeaway Billing</div>
+                <div class="mt-1 text-lg font-bold text-white group-hover:text-sky-300">Complete &amp; Settle Takeaway</div>
+                <p class="mt-1 text-xs text-slate-400">Add extra packaging/service charges, VAT, discounts, and mark order Completed &amp; Ready for Takeaway.</p>
             </a>
 
             <a href="{{ route('admin.reports') }}" class="group rounded-2xl border border-slate-800 bg-slate-900/60 p-5 transition hover:border-purple-500/50">
-                <div class="text-xs font-semibold uppercase tracking-wider text-purple-400">Module E</div>
-                <div class="mt-1 text-lg font-bold text-white group-hover:text-purple-300">Admin &amp; Shift Reports</div>
-                <p class="mt-1 text-xs text-slate-400">Menu &amp; stock CRUD, Signed QR generator, Shift SKU consumption, and JSON-diff Security Audit Logs.</p>
+                <div class="text-xs font-semibold uppercase tracking-wider text-purple-400">4. Shop Owner Console</div>
+                <div class="mt-1 text-lg font-bold text-white group-hover:text-purple-300">Master Foods, Team &amp; Tables</div>
+                <p class="mt-1 text-xs text-slate-400">Create master food items (Rice, Mix Rice, etc.), item discounts, tables, and Manager/Cashier/Kitchen staff.</p>
             </a>
+        </div>
+    </div>
+
+    <!-- AMPARA FOOD SHOPS DIRECTORY (CUSTOMERS SELECT A SHOP TO ORDER ONLINE / TAKEAWAY / DINE-IN) -->
+    <div class="mt-10">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Customer Ordering Portal</span>
+                <h2 class="text-2xl font-extrabold text-white">Select an Ampara Food Shop to Order</h2>
+                <p class="text-xs text-slate-400">Choose a food shop below to view their live menu, prices, discounts, and running bill amount, then submit your order.</p>
+            </div>
+            <a href="{{ route('shops.register') }}"
+               class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-500 hover:text-slate-950">
+                + Own a Food Shop in Ampara? Register Free &rarr;
+            </a>
+        </div>
+
+        <div class="mt-5 grid gap-6 md:grid-cols-2">
+            @forelse ($shops ?? [] as $shopItem)
+                <div class="flex flex-col justify-between rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl transition hover:border-amber-500/60">
+                    <div>
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-300">
+                                        ● Open for Online &amp; Dine-In Orders
+                                    </span>
+                                    <span class="text-xs text-slate-400">&bull; {{ $shopItem->address }}</span>
+                                </div>
+                                <h3 class="mt-2 text-xl font-extrabold text-white">{{ $shopItem->name }}</h3>
+                                <p class="mt-1 text-xs leading-relaxed text-slate-400">
+                                    {{ $shopItem->description ?: 'Freshly prepared Ampara meals, rice, mixed rice, kottu, and beverages.' }}
+                                </p>
+                            </div>
+                            <div class="shrink-0 rounded-2xl border border-slate-800 bg-slate-950 px-3 py-2 text-center">
+                                <div class="text-[10px] font-bold uppercase text-slate-400">Master Menu</div>
+                                <div class="text-base font-extrabold text-amber-400">{{ $shopItem->menu_items_count }} Items</div>
+                            </div>
+                        </div>
+
+                        <!-- Sample Master Foods Preview -->
+                        <div class="mt-4 flex flex-wrap gap-1.5">
+                            @foreach ($shopItem->categories->flatMap->menuItems->take(5) as $previewFood)
+                                <span class="rounded-xl border border-slate-800 bg-slate-950 px-2.5 py-1 text-[11px] font-semibold text-slate-200">
+                                    {{ $previewFood->name }}
+                                    <strong class="text-amber-400">LKR {{ number_format($previewFood->effectivePrice(), 0) }}</strong>
+                                    @if ((float) $previewFood->discount_percentage > 0)
+                                        <span class="ml-1 rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-extrabold text-emerald-300">
+                                            -{{ number_format((float) $previewFood->discount_percentage, 0) }}%
+                                        </span>
+                                    @endif
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
+                        <div class="text-[11px] text-slate-400">
+                            Owner: <span class="font-semibold text-slate-200">{{ $shopItem->owner_name }}</span> &bull; Tel: <span class="font-mono">{{ $shopItem->phone }}</span>
+                        </div>
+
+                        <a href="{{ route('shops.menu', ['shop' => $shopItem->slug]) }}"
+                           class="rounded-2xl bg-amber-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-400">
+                            🛍️ Select Shop &amp; Order Food &rarr;
+                        </a>
+                    </div>
+                </div>
+            @empty
+                <div class="col-span-full rounded-3xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-400">
+                    No food shops registered yet. Click <a href="{{ route('shops.register') }}" class="font-bold text-amber-400 underline">Register Your Food Shop</a> to create the first shop!
+                </div>
+            @endforelse
         </div>
     </div>
 
@@ -79,7 +159,10 @@
                 <div class="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-5 transition hover:border-amber-500/60">
                     <div>
                         <div class="flex items-center justify-between">
-                            <span class="text-lg font-extrabold text-white">Table {{ $table->table_number }}</span>
+                            <div>
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-400">{{ $table->shop?->name ?? $hotelName }}</span>
+                                <span class="text-lg font-extrabold text-white">Table {{ $table->table_number }}</span>
+                            </div>
                             <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase {{ $table->status === 'vacant' ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : ($table->status === 'occupied' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-sky-500/15 text-sky-300 border border-sky-500/30') }}">
                                 {{ $table->status }}
                             </span>

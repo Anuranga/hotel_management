@@ -20,10 +20,12 @@ class MenuItem extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'shop_id',
         'category_id',
         'name',
         'description',
         'price',
+        'discount_percentage',
         'cost_price',
         'is_available',
         'is_vat_exempt',
@@ -35,6 +37,7 @@ class MenuItem extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'discount_percentage' => 0.00,
         'cost_price' => 0.00,
         'is_available' => true,
         'is_vat_exempt' => false,
@@ -48,11 +51,37 @@ class MenuItem extends Model
     {
         return [
             'price' => 'decimal:2',
+            'discount_percentage' => 'decimal:2',
             'cost_price' => 'decimal:2',
             'is_available' => 'boolean',
             'is_vat_exempt' => 'boolean',
             'current_stock' => 'integer',
         ];
+    }
+
+    /**
+     * Shop owning this menu item.
+     *
+     * @return BelongsTo<Shop, $this>
+     */
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
+    }
+
+    /**
+     * Compute effective unit selling price after any item-level discount percentage.
+     */
+    public function effectivePrice(): float
+    {
+        $base = (float) $this->price;
+        $disc = max(0.0, min(100.0, (float) ($this->discount_percentage ?? 0.0)));
+
+        if ($disc <= 0.0) {
+            return round($base, 2);
+        }
+
+        return round($base * (1.0 - ($disc / 100.0)), 2);
     }
 
     /**

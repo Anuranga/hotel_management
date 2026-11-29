@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\MenuItem;
 use App\Models\RestaurantTable;
 use App\Models\Role;
+use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -14,17 +15,17 @@ use Illuminate\Support\Str;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database with production-ready default roles, users, tables, categories, and menu items.
+     * Seed the application's database with production-ready default roles, Ampara food shops, users, tables, categories, and menu items.
      */
     public function run(): void
     {
         // 1. Seed Roles
         $rolesData = [
-            Role::ADMIN => 'System Administrator',
-            Role::MANAGER => 'Duty Manager',
+            Role::ADMIN => 'Shop Owner / Administrator',
+            Role::MANAGER => 'Shop Duty Manager',
             Role::STAFF => 'Sales Assistant / Waitstaff',
             Role::CASHIER => 'Cashier & Billing Officer',
-            Role::KITCHEN => 'Executive Chef / KDS Operator',
+            Role::KITCHEN => 'Kitchen / Food Maker (Chef)',
         ];
 
         $roles = [];
@@ -35,12 +36,29 @@ class DatabaseSeeder extends Seeder
             );
         }
 
+        // 1B. Seed Flagship Ampara Shop #1: Odara Food Pvt Limited
+        $odaraShop = Shop::updateOrCreate(
+            ['slug' => 'odara-food-ampara'],
+            [
+                'name' => 'Odara Food Pvt Limited (Ampara Flagship)',
+                'owner_name' => 'Nuwan Wijesinghe',
+                'phone' => '0771234567',
+                'address' => 'No. 42, D.S. Senanayake Street, Ampara',
+                'description' => 'Signature Rice & Curry, Lamprais, Lagoon Seafood, Mixed Rice & Artisanal Beverages in Ampara.',
+                'vat_rate' => 18.00,
+                'service_charge_rate' => 10.00,
+                'max_cashier_discount' => 10.00,
+                'is_active' => true,
+            ]
+        );
+
         // 2. Seed Default Users (with hashed PIN codes for Admin & Manager)
         User::updateOrCreate(
             ['email' => 'admin@hotel.local'],
             [
+                'shop_id' => $odaraShop->id,
                 'role_id' => $roles[Role::ADMIN]->id,
-                'name' => 'Nuwan Wijesinghe (Admin)',
+                'name' => 'Nuwan Wijesinghe (Shop Owner / Admin)',
                 'password' => Hash::make('password'),
                 'pin_code' => Hash::make('9999'),
                 'is_active' => true,
@@ -50,6 +68,7 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'manager@hotel.local'],
             [
+                'shop_id' => $odaraShop->id,
                 'role_id' => $roles[Role::MANAGER]->id,
                 'name' => 'Dilshan Fernando (Manager)',
                 'password' => Hash::make('password'),
@@ -61,6 +80,7 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'staff@hotel.local'],
             [
+                'shop_id' => $odaraShop->id,
                 'role_id' => $roles[Role::STAFF]->id,
                 'name' => 'Kavindu Silva (Sales Assistant)',
                 'password' => Hash::make('password'),
@@ -72,6 +92,7 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'cashier@hotel.local'],
             [
+                'shop_id' => $odaraShop->id,
                 'role_id' => $roles[Role::CASHIER]->id,
                 'name' => 'Nadeesha Perera (Cashier)',
                 'password' => Hash::make('password'),
@@ -83,6 +104,7 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['email' => 'kitchen@hotel.local'],
             [
+                'shop_id' => $odaraShop->id,
                 'role_id' => $roles[Role::KITCHEN]->id,
                 'name' => 'Chef Rohan De Silva (Kitchen)',
                 'password' => Hash::make('password'),
@@ -95,13 +117,27 @@ class DatabaseSeeder extends Seeder
         for ($i = 1; $i <= 8; $i++) {
             $tableNumber = sprintf('T-%02d', $i);
             RestaurantTable::firstOrCreate(
-                ['table_number' => $tableNumber],
+                [
+                    'shop_id' => $odaraShop->id,
+                    'table_number' => $tableNumber,
+                ],
                 [
                     'qr_token' => (string) Str::uuid(),
                     'status' => 'vacant',
                 ]
             );
         }
+
+        RestaurantTable::firstOrCreate(
+            [
+                'shop_id' => $odaraShop->id,
+                'table_number' => 'ONLINE-TAKEAWAY',
+            ],
+            [
+                'qr_token' => (string) Str::uuid(),
+                'status' => 'vacant',
+            ]
+        );
 
         // 4. Seed Menu Categories (Starters, Mains, Desserts, Beverages)
         $categoriesConfig = [
@@ -229,7 +265,10 @@ class DatabaseSeeder extends Seeder
 
         foreach ($categoriesConfig as $catData) {
             $category = Category::updateOrCreate(
-                ['slug' => $catData['slug']],
+                [
+                    'shop_id' => $odaraShop->id,
+                    'slug' => $catData['slug'],
+                ],
                 [
                     'name' => $catData['name'],
                     'station' => $catData['station'],
@@ -241,12 +280,14 @@ class DatabaseSeeder extends Seeder
             foreach ($catData['items'] as $itemData) {
                 MenuItem::updateOrCreate(
                     [
+                        'shop_id' => $odaraShop->id,
                         'category_id' => $category->id,
                         'name' => $itemData['name'],
                     ],
                     [
                         'description' => $itemData['description'],
                         'price' => $itemData['price'],
+                        'discount_percentage' => 0.00,
                         'cost_price' => $itemData['cost_price'],
                         'is_available' => true,
                         'is_vat_exempt' => $itemData['is_vat_exempt'],
@@ -254,6 +295,125 @@ class DatabaseSeeder extends Seeder
                     ]
                 );
             }
+        }
+
+        // 5. Seed Ampara Food Shop #2: Ampara Rice & Mix Rice Hub
+        $riceShop = Shop::updateOrCreate(
+            ['slug' => 'ampara-rice-mix-rice-hub'],
+            [
+                'name' => 'Ampara Rice & Mix Rice Hub',
+                'owner_name' => 'chaminda Bandara',
+                'phone' => '0714567890',
+                'address' => 'Clock Tower Junction, Ampara Town',
+                'description' => 'Famous in Ampara for Special Chicken & Seafood Mix Rice, Basmati Fried Rice, Village Rice & Curry, and Devilled Dishes.',
+                'vat_rate' => 0.00,
+                'service_charge_rate' => 5.00,
+                'max_cashier_discount' => 15.00,
+                'is_active' => true,
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'owner.rice@ampara.local'],
+            [
+                'shop_id' => $riceShop->id,
+                'role_id' => $roles[Role::ADMIN]->id,
+                'name' => 'Chaminda Bandara (Ampara Mix Rice Owner)',
+                'password' => Hash::make('password'),
+                'pin_code' => Hash::make('1111'),
+                'is_active' => true,
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'chef.rice@ampara.local'],
+            [
+                'shop_id' => $riceShop->id,
+                'role_id' => $roles[Role::KITCHEN]->id,
+                'name' => 'Kasun (Mix Rice Wok Chef)',
+                'password' => Hash::make('password'),
+                'pin_code' => null,
+                'is_active' => true,
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'cashier.rice@ampara.local'],
+            [
+                'shop_id' => $riceShop->id,
+                'role_id' => $roles[Role::CASHIER]->id,
+                'name' => 'Sanduni (Mix Rice Cashier)',
+                'password' => Hash::make('password'),
+                'pin_code' => null,
+                'is_active' => true,
+            ]
+        );
+
+        foreach (['T-01', 'T-02', 'T-03', 'ONLINE-TAKEAWAY'] as $tblNo) {
+            RestaurantTable::firstOrCreate(
+                ['shop_id' => $riceShop->id, 'table_number' => $tblNo],
+                ['qr_token' => (string) Str::uuid(), 'status' => 'vacant']
+            );
+        }
+
+        $riceCat = Category::updateOrCreate(
+            ['shop_id' => $riceShop->id, 'slug' => 'rice-and-mix-rice'],
+            ['name' => 'Rice & Mixed Rice Specials', 'station' => 'kitchen', 'display_order' => 1, 'is_active' => true]
+        );
+
+        $riceBevCat = Category::updateOrCreate(
+            ['shop_id' => $riceShop->id, 'slug' => 'fresh-juices-drinks'],
+            ['name' => 'Fresh Juices & Cool Drinks', 'station' => 'bar', 'display_order' => 2, 'is_active' => true]
+        );
+
+        $riceItems = [
+            [
+                'category_id' => $riceCat->id,
+                'name' => 'Ampara Special Mixed Rice (Chicken, Prawn, Cuttlefish & Egg)',
+                'description' => 'Wok-tossed Keeri Samba basmati with roasted chicken, lagoon prawns, devilled cuttlefish, and bullseye egg.',
+                'price' => 1650.00,
+                'discount_percentage' => 10.00,
+                'cost_price' => 750.00,
+                'current_stock' => 60,
+                'is_vat_exempt' => true,
+            ],
+            [
+                'category_id' => $riceCat->id,
+                'name' => 'Crispy Chicken Fried Rice & Chili Paste',
+                'description' => 'Classic Sri Lankan street-style chicken fried rice served with chop suey gravy and homemade prawn chili paste.',
+                'price' => 1250.00,
+                'discount_percentage' => 0.00,
+                'cost_price' => 520.00,
+                'current_stock' => 80,
+                'is_vat_exempt' => true,
+            ],
+            [
+                'category_id' => $riceCat->id,
+                'name' => 'Ampara Village Red Rice & 5 Traditional Curries',
+                'description' => 'Organic Gal Oya red rice with country chicken curry, parippu, polos ambula, gotukola sambol, and papadam.',
+                'price' => 850.00,
+                'discount_percentage' => 5.00,
+                'cost_price' => 360.00,
+                'current_stock' => 100,
+                'is_vat_exempt' => true,
+            ],
+            [
+                'category_id' => $riceBevCat->id,
+                'name' => 'Fresh Ampara Woodapple Juice',
+                'description' => 'Chilled thick woodapple nectar blended with palm jaggery and a pinch of salt.',
+                'price' => 450.00,
+                'discount_percentage' => 0.00,
+                'cost_price' => 140.00,
+                'current_stock' => -1,
+                'is_vat_exempt' => true,
+            ],
+        ];
+
+        foreach ($riceItems as $rItem) {
+            MenuItem::updateOrCreate(
+                ['shop_id' => $riceShop->id, 'category_id' => $rItem['category_id'], 'name' => $rItem['name']],
+                $rItem + ['is_available' => true]
+            );
         }
     }
 }

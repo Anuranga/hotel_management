@@ -376,4 +376,131 @@ class HotelQrOrderBillingSystemTest extends TestCase
         $this->assertSame('settled', $order->fresh()?->order_status);
         $this->assertSame('vacant', $table->fresh()?->status);
     }
+
+    public function test_ampara_food_portal_shop_registration_team_creation_and_end_to_end_online_takeaway_lifecycle(): void
+    {
+        // 1. Food Shop Owner registers a new shop on Ampara Food Portal
+        $this->post(route('shops.register.submit'), [
+            'shop_name' => 'Ampara Royal Mix Rice Palace',
+            'address' => 'No. 15, Main Street, Ampara',
+            'phone' => '0778889900',
+            'description' => 'Specializing in Ampara Mixed Rice and Kottu',
+            'vat_rate' => 0,
+            'service_charge_rate' => 5,
+            'owner_name' => 'Roshan Jayawardena',
+            'email' => 'roshan@ampararice.lk',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+            'pin_code' => '4321',
+        ])->assertRedirect();
+
+        $owner = User::where('email', 'roshan@ampararice.lk')->firstOrFail();
+        $shop = $owner->shop;
+        $this->assertNotNull($shop);
+        $this->assertSame('Ampara Royal Mix Rice Palace', $shop->name);
+
+        // 2. Shop Owner creates a master food item (Mix Rice) with a 10% item discount
+        $riceCategory = Category::where('shop_id', $shop->id)->firstOrFail();
+        $this->actingAs($owner)
+            ->post(route('admin.menu-items.store'), [
+                'category_id' => $riceCategory->id,
+                'name' => 'Special Seafood & Chicken Mix Rice',
+                'description' => 'Large portion with chili paste and gravy',
+                'price' => 2000.00,
+                'discount_percentage' => 10.00,
+                'cost_price' => 900.00,
+                'is_available' => true,
+                'is_vat_exempt' => true,
+                'current_stock' => 50,
+            ])
+            ->assertRedirect();
+
+        $mixRice = MenuItem::where('shop_id', $shop->id)
+            ->where('name', 'Special Seafood & Chicken Mix Rice')
+            ->firstOrFail();
+        $this->assertEquals(1800.00, $mixRice->effectivePrice());
+
+        // 3. Shop Owner creates Kitchen Chef and Cashier accounts for their shop
+        $this->actingAs($owner)
+            ->post(route('admin.staff.store'), [
+                'name' => 'Ampara Chef Sunil',
+                'email' => 'chef@ampararice.lk',
+                'role_name' => 'kitchen',
+                'password' => 'secret123',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($owner)
+            ->post(route('admin.staff.store'), [
+                'name' => 'Ampara CashierMalini',
+                'email' => 'cashier@ampararice.lk',
+                'role_name' => 'cashier',
+                'password' => 'secret123',
+            ])
+            ->assertRedirect();
+
+        $shopChef = User::where('email', 'chef@ampararice.lk')->firstOrFail();
+        $shopCashier = User::where('email', 'cashier@ampararice.lk')->firstOrFail();
+
+        // 4. Customer selects the shop on the portal and places an Online / Takeaway order
+        $this->get(route('shops.menu', ['shop' => $shop->slug]))
+            ->assertOk()
+            ->assertSee('Ampara Royal Mix Rice Palace')
+            ->assertSee('Special Seafood & Chicken Mix Rice');
+
+        $takeawayTable = RestaurantTable::where('shop_id', $shop->id)
+            ->where('table_number', 'ONLINE-TAKEAWAY')
+            ->firstOrFail();
+
+        $this->postJson(route('order.place'), [
+            'shop_id' => $shop->id,
+            'restaurant_table_id' => $takeawayTable->id,
+            'order_type' => 'takeaway',
+            'customer_name' => 'Tharindu Customer',
+            'customer_phone' => '0775556677',
+            'delivery_notes' => 'Picking up in 15 mins',
+            'items' => [
+                ['menu_item_id' => $mixRice->id, 'quantity' => 2],
+            ],
+        ])->assertCreated();
+
+        $order = Order::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertSame('pending_confirmation', $order->order_status);
+        $this->assertSame('takeaway', $order->order_type);
+        // 2 * 1800 (after 10% item discount) = 3600.00 (0% service charge on takeaway, VAT exempt)
+        $this->assertEquals(3600.00, (float) $order->grand_total);
+
+        // 5. Shop Owner receives notification and accepts/proceeds the pending order
+        $this->actingAs($owner)
+            ->postJson(route('staff.orders.confirm', ['order' => $order->id]))
+            ->assertOk();
+
+        $this->assertSame('confirmed', $order->fresh()?->order_status);
+
+        // 6. Kitchen Chef processes the order (preparing -> ready/completed)
+        $batch = $order->batches()->firstOrFail();
+        $this->actingAs($shopChef)
+            ->postJson(route('kitchen.batches.status', ['batch' => $batch->id]), ['status' => 'preparing'])
+            ->assertOk();
+        $this->assertSame('preparing', $order->fresh()?->order_status);
+
+        $this->actingAs($shopChef)
+            ->postJson(route('kitchen.batches.status', ['batch' => $batch->id]), ['status' => 'ready'])
+            ->assertOk();
+        $this->assertSame('ready', $batch->fresh()?->status);
+        $this->assertNotNull($order->fresh()?->bill_requested_at);
+
+        // 7. Cashier adds takeaway packaging charge and completes/settles the takeaway order
+        $this->actingAs($shopCashier)
+            ->postJson(route('cashier.orders.settle', ['order' => $order->id]), [
+                'payment_method' => 'cash',
+                'extra_charge_label' => 'Takeaway Box Packaging',
+                'extra_charge_amount' => 150.00,
+            ])
+            ->assertOk();
+
+        $order->refresh();
+        $this->assertSame('settled', $order->order_status);
+        $this->assertEquals(3750.00, (float) $order->grand_total);
+    }
 }

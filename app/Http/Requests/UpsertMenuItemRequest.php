@@ -27,6 +27,9 @@ class UpsertMenuItemRequest extends FormRequest
             'description' => $description !== null && $description !== ''
                 ? trim(strip_tags((string) $description))
                 : null,
+            'discount_percentage' => $this->input('discount_percentage') !== null && $this->input('discount_percentage') !== ''
+                ? (float) $this->input('discount_percentage')
+                : 0.0,
             'is_available' => $this->boolean('is_available', true),
             'is_vat_exempt' => $this->boolean('is_vat_exempt', false),
         ]);
@@ -44,6 +47,7 @@ class UpsertMenuItemRequest extends FormRequest
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:1000'],
             'price' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
+            'discount_percentage' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'cost_price' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'is_available' => ['required', 'boolean'],
             'is_vat_exempt' => ['required', 'boolean'],
