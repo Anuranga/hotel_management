@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 class KasaraShopSeeder extends Seeder
 {
     /**
-     * Seed Kasara Food Shop (Ampara) with its default Admin account, tables, and full menu.
+     * Seed Rasara Uhana Food Shop (Uhana, Ampara) with its default Admin account, tables, and full menu.
      */
     public function run(): void
     {
@@ -25,36 +25,54 @@ class KasaraShopSeeder extends Seeder
 
         $superAdminId = User::where('email', 'superadmin@rasaampara.local')->value('id');
 
-        $shop = Shop::updateOrCreate(
-            ['slug' => 'kasara'],
-            [
-                'name' => 'Kasara',
-                'owner_name' => 'Kasara Management',
-                'phone' => '063 728 40 50',
-                'address' => 'Ampara',
-                'description' => 'Rice, Biryani, Chopsuey Rice, Noodles, Nasigoreng, Mongolian Rice, Kottu, Devilled Dishes, Soups, Short Eats, Bakery Items & Special Set Menu. උත්සව අවස්ථා සඳහා කෑම ඕඩර් බාරගනු ලැබේ.',
-                'vat_rate' => 0.00,
-                'service_charge_rate' => 0.00,
-                'max_cashier_discount' => 10.00,
-                'status' => Shop::STATUS_ACTIVE,
-                'status_reason' => null,
-                'approved_at' => now(),
-                'approved_by' => $superAdminId,
-                'is_active' => true,
-            ]
-        );
+        // Upgrade earlier 'kasara' record in-place if already seeded, avoiding duplicates.
+        $existingShop = Shop::whereIn('slug', ['rasara-uhana', 'kasara'])->first();
 
-        User::updateOrCreate(
-            ['email' => 'kasara@rasaampara.local'],
-            [
-                'shop_id' => $shop->id,
-                'role_id' => $adminRole->id,
-                'name' => 'Kasara (Shop Owner / Admin)',
-                'password' => Hash::make('password'),
-                'pin_code' => Hash::make('1234'),
-                'is_active' => true,
-            ]
-        );
+        $shopData = [
+            'name' => 'Rasara Uhana',
+            'slug' => 'rasara-uhana',
+            'owner_name' => 'Rasara Uhana Management',
+            'phone' => '063 728 40 50',
+            'address' => 'Uhana, Ampara',
+            'description' => 'Rice, Biryani, Chopsuey Rice, Noodles, Nasigoreng, Mongolian Rice, Kottu, Devilled Dishes, Soups, Short Eats, Bakery Items & Rasara Special Set Menu. උත්සව අවස්ථා සඳහා කෑම ඕඩර් බාරගනු ලැබේ.',
+            'vat_rate' => 0.00,
+            'service_charge_rate' => 0.00,
+            'max_cashier_discount' => 10.00,
+            'status' => Shop::STATUS_ACTIVE,
+            'status_reason' => null,
+            'approved_at' => now(),
+            'approved_by' => $superAdminId,
+            'is_active' => true,
+        ];
+
+        if ($existingShop !== null) {
+            $existingShop->update($shopData);
+            $shop = $existingShop->fresh();
+        } else {
+            $shop = Shop::create($shopData);
+        }
+
+        $existingOwner = User::whereIn('email', ['rasara-uhana@rasaampara.local', 'kasara@rasaampara.local'])->first();
+        $ownerData = [
+            'shop_id' => $shop->id,
+            'role_id' => $adminRole->id,
+            'name' => 'Rasara Uhana (Shop Owner / Admin)',
+            'email' => 'rasara-uhana@rasaampara.local',
+            'password' => Hash::make('password'),
+            'pin_code' => Hash::make('1234'),
+            'is_active' => true,
+        ];
+
+        if ($existingOwner !== null) {
+            $existingOwner->update($ownerData);
+        } else {
+            User::create($ownerData);
+        }
+
+        // Rename old Kasara Special Set Menu category/items if already seeded
+        $shop->categories()->where('name', 'Kasara Special Set Menu')->update(['name' => 'Rasara Special Set Menu']);
+        $shop->menuItems()->where('name', 'Kasara Special Set Menu (M)')->update(['name' => 'Rasara Special Set Menu (M)']);
+        $shop->menuItems()->where('name', 'Kasara Special Set Menu (L)')->update(['name' => 'Rasara Special Set Menu (L)']);
 
         foreach (['ONLINE-TAKEAWAY', 'T-01', 'T-02', 'T-03', 'T-04'] as $tableNo) {
             RestaurantTable::firstOrCreate(
@@ -253,7 +271,7 @@ class KasaraShopSeeder extends Seeder
 
 ---
 
-### Kasara Special Set Menu
+### Rasara Special Set Menu
 
 * **M:** Rs. 650/-
 * **L:** Rs. 900/-
