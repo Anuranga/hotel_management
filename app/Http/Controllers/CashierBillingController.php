@@ -45,7 +45,7 @@ class CashierBillingController extends Controller
                 'batches.items.menuItem.category',
                 'discountApprover',
             ])
-            ->orderByRaw("CASE WHEN bill_requested_at IS NOT NULL OR order_status = 'served' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN order_status = 'pending_confirmation' THEN 0 WHEN bill_requested_at IS NOT NULL OR order_status = 'served' THEN 1 ELSE 2 END")
             ->orderByDesc('updated_at')
             ->get();
 
@@ -91,7 +91,7 @@ class CashierBillingController extends Controller
             'viewer' => $viewer,
             'shop' => $shop,
             'maxStandardDiscount' => $shop ? (float) $shop->max_cashier_discount : (float) config('hotel.max_cashier_discount_percentage', 10.00),
-            'hotelName' => $selectedOrder?->shop?->name ?? $shop?->name ?? (string) config('hotel.name', 'Ampara Food Portal'),
+            'hotelName' => $selectedOrder?->shop?->name ?? $shop?->name ?? (string) config('hotel.name', 'RasaAmpara'),
         ]);
     }
 
@@ -390,6 +390,149 @@ class CashierBillingController extends Controller
 
         return redirect()
             ->route('cashier.billing', ['order_id' => $settledOrder->id, 'print' => 1])
-            ->with('status', "Order #{$settledOrder->id} settled successfully! {$smsBanner}");
+            ->with('status', "Order #{$settledOrder->id} completed & delivered! {$smsBanner}");
+    }
+
+    /**
+     * Cashier or Manager approves a pending order, switches status to 'preparing' (සූදානම් වෙමින් පවතී),
+     * dispatches pending batches to Kitchen KDS, and optionally triggers immediate bill printing.
+     */
+    public function approveOrder(Request $request, Order $order): JsonResponse|RedirectResponse
+    {
+        $viewerShopId = $request->user()?->shop_id;
+        if ($viewerShopId !== null && $order->shop_id !== null && $order->shop_id !== $viewerShopId) {
+            abort(403, 'You can only approve orders belonging to your own shop.');
+        }
+
+        if (! $order->isActive()) {
+            return $this->statusErrorResponse($request, 'Settled or cancelled orders cannot be approved.');
+        }
+
+        DB::transaction(function () use ($order): void {
+            $order->batches()
+                ->where('status', 'pending')
+                ->update(['status' => 'confirmed']);
+
+            $order->items()
+                ->where('item_status', 'pending')
+                ->update(['item_status' => 'cooking']);
+
+            $order->update([
+                'order_status' => 'preparing',
+            ]);
+        });
+
+        $order->refresh();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => "Order #{$order->id} approved and marked as Preparing (සූදානම් වෙමින් පවතී).",
+                'order' => $order,
+            ]);
+        }
+
+        $params = ['order_id' => $order->id];
+        if ($request->boolean('print_bill')) {
+            $params['print'] = 1;
+        }
+
+        return redirect()
+            ->route('cashier.billing', $params)
+            ->with('status', "Order #{$order->id} approved! Status is now Preparing (සූදානම් වෙමින් පවතී) and dispatched to Kitchen.");
+    }
+
+    /**
+     * Cashier or Manager marks an active order as Ready to Deliver (බෙදා හැරීමට සූදානම්).
+     */
+    public function markReadyToDeliver(Request $request, Order $order): JsonResponse|RedirectResponse
+    {
+        $viewerShopId = $request->user()?->shop_id;
+        if ($viewerShopId !== null && $order->shop_id !== null && $order->shop_id !== $viewerShopId) {
+            abort(403, 'You can only update orders belonging to your own shop.');
+        }
+
+        if (! $order->isActive()) {
+            return $this->statusErrorResponse($request, 'Settled or cancelled orders cannot be marked ready to deliver.');
+        }
+
+        DB::transaction(function () use ($order): void {
+            $order->batches()
+                ->whereIn('status', ['pending', 'confirmed', 'preparing'])
+                ->update(['status' => 'ready']);
+
+            $order->items()
+                ->whereIn('item_status', ['pending', 'cooking'])
+                ->update(['item_status' => 'ready']);
+
+            $order->update([
+                'order_status' => 'served',
+                'bill_requested_at' => $order->bill_requested_at ?? now(),
+            ]);
+        });
+
+        $order->refresh();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => "Order #{$order->id} is now Ready to Deliver (බෙදා හැරීමට සූදානම්).",
+                'order' => $order,
+            ]);
+        }
+
+        return redirect()
+            ->route('cashier.billing', ['order_id' => $order->id])
+            ->with('status', "Order #{$order->id} marked as Ready to Deliver (බෙදා හැරීමට සූදානම්). Collect payment to mark Completed & Delivered.");
+    }
+
+    /**
+     * Lightweight JSON polling endpoint for real-time Cashier/Manager/Assistant order notifications.
+     */
+    public function pendingAlerts(Request $request): JsonResponse
+    {
+        $shopId = $request->user()?->shop_id;
+
+        $pendingOrders = Order::query()
+            ->where('order_status', 'pending_confirmation')
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
+            ->with('restaurantTable')
+            ->latest('id')
+            ->limit(10)
+            ->get();
+
+        $readyCount = Order::query()
+            ->where('order_status', 'served')
+            ->when($shopId !== null, function ($q) use ($shopId): void {
+                $q->where(fn ($sub) => $sub->where('shop_id', $shopId)->orWhereNull('shop_id'));
+            })
+            ->count();
+
+        return response()->json([
+            'pending_count' => $pendingOrders->count(),
+            'ready_count' => $readyCount,
+            'pending_orders' => $pendingOrders->map(static fn (Order $ord): array => [
+                'id' => $ord->id,
+                'customer_name' => $ord->customer_name,
+                'grand_total' => number_format((float) $ord->grand_total, 2),
+                'order_type' => $ord->order_type ?? 'dine_in',
+                'table_number' => $ord->restaurantTable?->table_number ?? 'ONLINE',
+                'created_at_human' => $ord->created_at?->diffForHumans(),
+                'cashier_url' => route('cashier.billing', ['order_id' => $ord->id]),
+                'staff_url' => route('staff.dashboard'),
+            ])->values()->all(),
+        ]);
+    }
+
+    /**
+     * Return a consistent JSON or redirect error for invalid order state transitions.
+     */
+    private function statusErrorResponse(Request $request, string $message): JsonResponse|RedirectResponse
+    {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], 422);
+        }
+
+        return back()->withErrors(['order' => $message]);
     }
 }

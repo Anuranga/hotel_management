@@ -161,13 +161,17 @@
                                 <span class="text-sm font-extrabold text-white">
                                     Table {{ $orderItem->restaurantTable?->table_number }} &bull; #{{ $orderItem->id }}
                                 </span>
-                                @if ($isReadyForBilling)
+                                @if ($orderItem->order_status === 'pending_confirmation')
+                                    <span class="rounded-full bg-rose-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white animate-pulse">
+                                        🔔 Needs Approval
+                                    </span>
+                                @elseif ($isReadyForBilling)
                                     <span class="rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-slate-950">
-                                        🧾 Ready to Bill
+                                        📦 Ready to Deliver
                                     </span>
                                 @else
                                     <span class="rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold uppercase text-amber-300">
-                                        {{ str_replace('_', ' ', $orderItem->order_status) }}
+                                        🔥 Preparing
                                     </span>
                                 @endif
                             </div>
@@ -211,13 +215,21 @@
                                 <span class="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-extrabold text-slate-950">
                                     {{ ($selectedOrder->order_type ?? 'dine_in') === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' . $selectedOrder->restaurantTable?->table_number }}
                                 </span>
-                                @if ($selectedOrder->bill_requested_at || $selectedOrder->order_status === 'served')
+                                @if ($selectedOrder->order_status === 'pending_confirmation')
+                                    <span class="rounded-full bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-300">
+                                        🔔 Pending Approval (තහවුරු කිරීමට රැඳී සිටී)
+                                    </span>
+                                @elseif ($selectedOrder->order_status === 'served' || $selectedOrder->bill_requested_at)
                                     <span class="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-300">
-                                        ✓ Food Completed &amp; Sent to Cashier
+                                        📦 Ready to Deliver (බෙදා හැරීමට සූදානම්)
+                                    </span>
+                                @elseif ($selectedOrder->order_status === 'settled')
+                                    <span class="rounded-full bg-emerald-500 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-950">
+                                        ✓ Completed &amp; Delivered (සම්පූර්ණයි)
                                     </span>
                                 @else
                                     <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-                                        Status: {{ str_replace('_', ' ', $selectedOrder->order_status) }}
+                                        🔥 Preparing (සූදානම් වෙමින් පවතී)
                                     </span>
                                 @endif
                             </div>
@@ -244,6 +256,53 @@
                             </button>
                         </div>
                     </div>
+
+                    <!-- Cashier & Manager Order Stage Controls (Approve & Print -> Ready to Deliver) -->
+                    @if ($selectedOrder->isActive())
+                        <div class="mt-4 flex flex-wrap gap-2 rounded-2xl border border-slate-800 bg-slate-950 p-3">
+                            @if ($selectedOrder->order_status === 'pending_confirmation')
+                                <form method="POST" action="{{ route('cashier.orders.approve', ['order' => $selectedOrder->id]) }}" class="grow"
+                                      data-confirm-type="success"
+                                      data-confirm-badge="Approve &amp; Print Order #{{ $selectedOrder->id }}"
+                                      data-confirm-title="Approve Order &amp; Print Bill?"
+                                      data-confirm-message="This marks the order as Preparing (සූදානම් වෙමින් පවතී), sends it to Kitchen KDS, and opens the 80mm bill printer."
+                                      data-confirm-button="✓ Approve &amp; Print Bill">
+                                    @csrf
+                                    <input type="hidden" name="print_bill" value="1">
+                                    <button type="submit"
+                                            class="w-full rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-400">
+                                        ✓ Approve &amp; Print Bill (Start Preparing)
+                                    </button>
+                                </form>
+
+                                <form method="POST" action="{{ route('cashier.orders.approve', ['order' => $selectedOrder->id]) }}"
+                                      data-confirm-type="success"
+                                      data-confirm-badge="Approve Order #{{ $selectedOrder->id }}"
+                                      data-confirm-title="Approve Order Without Printing?"
+                                      data-confirm-message="Order status will change to Preparing (සූදානම් වෙමින් පවතී) and dispatch to Kitchen."
+                                      data-confirm-button="✓ Approve Order">
+                                    @csrf
+                                    <button type="submit"
+                                            class="rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500 hover:text-slate-950">
+                                        ✓ Approve Only
+                                    </button>
+                                </form>
+                            @elseif (in_array($selectedOrder->order_status, ['confirmed', 'preparing'], true))
+                                <form method="POST" action="{{ route('cashier.orders.ready-to-deliver', ['order' => $selectedOrder->id]) }}" class="w-full"
+                                      data-confirm-type="success"
+                                      data-confirm-badge="Ready to Deliver"
+                                      data-confirm-title="Mark Order #{{ $selectedOrder->id }} Ready to Deliver?"
+                                      data-confirm-message="Customer will immediately see 'Ready to Deliver (බෙදා හැරීමට සූදානම්)' on their live order tracker."
+                                      data-confirm-button="📦 Yes, Mark Ready to Deliver">
+                                    @csrf
+                                    <button type="submit"
+                                            class="w-full rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow transition hover:bg-sky-400">
+                                        📦 Mark Ready to Deliver (බෙදා හැරීමට සූදානම්)
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    @endif
 
                     <!-- Compiled Batches Breakdown -->
                     <div class="mt-4 max-h-60 space-y-3 overflow-y-auto pr-1">
@@ -418,7 +477,7 @@
                                 <button type="button"
                                         @click="confirmCashierAction('settle', $el.closest('form'), @js(route('cashier.orders.settle', ['order' => $selectedOrder->id])))"
                                         class="grow rounded-xl bg-emerald-500 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-400">
-                                    ✓ Complete Order ({{ ($selectedOrder->order_type ?? 'dine_in') === 'takeaway' ? 'Takeaway Ready' : 'Dine-In Settled' }}) &amp; Send Receipt
+                                    ✓ Paid — Mark Completed &amp; Delivered
                                 </button>
                             </div>
                         </form>

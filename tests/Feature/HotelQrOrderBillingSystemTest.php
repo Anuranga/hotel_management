@@ -8,6 +8,7 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\RestaurantTable;
 use App\Models\Role;
+use App\Models\Shop;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -398,6 +399,24 @@ class HotelQrOrderBillingSystemTest extends TestCase
         $shop = $owner->shop;
         $this->assertNotNull($shop);
         $this->assertSame('Ampara Royal Mix Rice Palace', $shop->name);
+        $this->assertSame(Shop::STATUS_PENDING, $shop->status);
+        $this->assertFalse($shop->is_active);
+
+        // Newly registered shop is hidden from public storefront until Super Admin approves
+        $this->get(route('shops.menu', ['shop' => $shop->slug]))
+            ->assertNotFound();
+
+        // 1B. Super Admin approves and activates the shop
+        $superAdmin = User::where('email', 'superadmin@rasaampara.local')->firstOrFail();
+        $this->actingAs($superAdmin)
+            ->post(route('superadmin.shops.status', $shop), [
+                'status' => Shop::STATUS_ACTIVE,
+            ])
+            ->assertRedirect();
+
+        $shop->refresh();
+        $this->assertSame(Shop::STATUS_ACTIVE, $shop->status);
+        $this->assertTrue($shop->is_active);
 
         // 2. Shop Owner creates a master food item (Mix Rice) with a 10% item discount
         $riceCategory = Category::where('shop_id', $shop->id)->firstOrFail();
@@ -502,5 +521,128 @@ class HotelQrOrderBillingSystemTest extends TestCase
         $order->refresh();
         $this->assertSame('settled', $order->order_status);
         $this->assertEquals(3750.00, (float) $order->grand_total);
+    }
+
+    public function test_super_admin_can_deactivate_temporarily_block_and_reactivate_shops(): void
+    {
+        $superAdmin = User::where('email', 'superadmin@rasaampara.local')->firstOrFail();
+        $regularOwner = User::where('email', 'admin@hotel.local')->firstOrFail();
+        $shop = Shop::where('slug', 'ampara-rice-mix-rice-hub')->firstOrFail();
+
+        // Non-Super-Admin cannot access Super Admin console
+        $this->actingAs($regularOwner)
+            ->get(route('superadmin.shops.index'))
+            ->assertForbidden();
+
+        // Super Admin can view governance console
+        $this->actingAs($superAdmin)
+            ->get(route('superadmin.shops.index'))
+            ->assertOk()
+            ->assertSee($shop->name);
+
+        // Super Admin sets shop to Inactive -> storefront returns 404
+        $this->actingAs($superAdmin)
+            ->post(route('superadmin.shops.status', $shop), [
+                'status' => Shop::STATUS_INACTIVE,
+                'status_reason' => 'Shop owner requested temporary holiday pause.',
+            ])
+            ->assertRedirect();
+
+        $shop->refresh();
+        $this->assertSame(Shop::STATUS_INACTIVE, $shop->status);
+        $this->assertFalse($shop->is_active);
+        $this->get(route('shops.menu', ['shop' => $shop->slug]))->assertNotFound();
+
+        // Super Admin temporarily blocks shop -> storefront stays 404 and AuditLog recorded
+        $this->actingAs($superAdmin)
+            ->post(route('superadmin.shops.status', $shop), [
+                'status' => Shop::STATUS_BLOCKED,
+                'status_reason' => 'Temporary block pending hygiene verification.',
+            ])
+            ->assertRedirect();
+
+        $shop->refresh();
+        $this->assertSame(Shop::STATUS_BLOCKED, $shop->status);
+        $this->assertFalse($shop->is_active);
+        $this->assertSame('Temporary block pending hygiene verification.', $shop->status_reason);
+        $this->assertDatabaseHas('audit_logs', [
+            'event_type' => 'shop_status_changed',
+            'auditable_id' => $shop->id,
+        ]);
+
+        // Super Admin unblocks and reactivates shop -> storefront is live again
+        $this->actingAs($superAdmin)
+            ->post(route('superadmin.shops.status', $shop), [
+                'status' => Shop::STATUS_ACTIVE,
+            ])
+            ->assertRedirect();
+
+        $shop->refresh();
+        $this->assertSame(Shop::STATUS_ACTIVE, $shop->status);
+        $this->assertTrue($shop->is_active);
+        $this->get(route('shops.menu', ['shop' => $shop->slug]))->assertOk();
+    }
+
+    public function test_shop_owner_online_toggle_and_cashier_approve_print_ready_deliver_notification_workflow(): void
+    {
+        $owner = User::where('email', 'admin@hotel.local')->firstOrFail();
+        $cashier = User::where('email', 'cashier@hotel.local')->firstOrFail();
+        $shop = $owner->shop;
+        $this->assertNotNull($shop);
+
+        // 1. Approved Shop Owner can switch their shop Offline and back Online
+        $this->actingAs($owner)
+            ->post(route('admin.shop.toggle-online'))
+            ->assertRedirect();
+        $this->assertSame(Shop::STATUS_INACTIVE, $shop->fresh()?->status);
+
+        $this->actingAs($owner)
+            ->post(route('admin.shop.toggle-online'))
+            ->assertRedirect();
+        $this->assertSame(Shop::STATUS_ACTIVE, $shop->fresh()?->status);
+
+        // 2. Customer places a new order -> Cashier/Manager alert endpoint returns it immediately
+        $table = RestaurantTable::where('shop_id', $shop->id)->firstOrFail();
+        $item = MenuItem::where('shop_id', $shop->id)->where('is_available', true)->firstOrFail();
+
+        $placeResp = $this->postJson(route('order.place'), [
+            'shop_id' => $shop->id,
+            'restaurant_table_id' => $table->id,
+            'order_type' => 'takeaway',
+            'customer_name' => 'Saman Perera',
+            'customer_phone' => '0771122334',
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        ])->assertCreated();
+
+        $orderId = (int) $placeResp->json('order_id');
+
+        $this->actingAs($cashier)
+            ->getJson(route('alerts.pending-orders'))
+            ->assertOk()
+            ->assertJsonPath('pending_count', 1)
+            ->assertJsonPath('pending_orders.0.id', $orderId);
+
+        // 3. Cashier approves & prints bill -> status changes to 'preparing' and redirects with print=1
+        $this->actingAs($cashier)
+            ->post(route('cashier.orders.approve', ['order' => $orderId]), ['print_bill' => 1])
+            ->assertRedirect(route('cashier.billing', ['order_id' => $orderId, 'print' => 1]));
+
+        $this->assertSame('preparing', Order::findOrFail($orderId)->order_status);
+
+        // 4. Cashier marks order Ready to Deliver -> status becomes 'served'
+        $this->actingAs($cashier)
+            ->postJson(route('cashier.orders.ready-to-deliver', ['order' => $orderId]))
+            ->assertOk();
+
+        $this->assertSame('served', Order::findOrFail($orderId)->order_status);
+
+        // 5. Customer pays bill -> Cashier settles and marks Completed & Delivered
+        $this->actingAs($cashier)
+            ->postJson(route('cashier.orders.settle', ['order' => $orderId]), [
+                'payment_method' => 'cash',
+            ])
+            ->assertOk();
+
+        $this->assertSame('settled', Order::findOrFail($orderId)->order_status);
     }
 }

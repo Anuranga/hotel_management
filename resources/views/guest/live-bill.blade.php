@@ -57,22 +57,23 @@
             <span x-text="statusDescription()"></span>
         </div>
 
-        <!-- 5-Step Order Progress Bar (Pending -> Accepted -> Kitchen Processing -> Food Completed -> Takeaway / Bill Completed) -->
-        <div class="mt-4 grid grid-cols-5 gap-1.5 text-center text-[10px] font-bold">
-            <div class="rounded-xl p-2" :class="stepActive(1) ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-950 text-slate-500'">
-                1. Pending Order
+        <!-- 4-Step Order Progress Bar with Bilingual Sinhala Statuses -->
+        <div class="mt-4 grid grid-cols-2 gap-2 text-center text-[11px] font-bold sm:grid-cols-4">
+            <div class="rounded-xl p-2.5" :class="stepActive(1) ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-950 text-slate-500'">
+                <div>1. Order Placed</div>
+                <div class="mt-0.5 text-[10px] font-normal opacity-80">ඇණවුම ලැබුණි</div>
             </div>
-            <div class="rounded-xl p-2" :class="stepActive(2) ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-slate-950 text-slate-500'">
-                2. Owner Accepted
+            <div class="rounded-xl p-2.5" :class="stepActive(2) ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' : 'bg-slate-950 text-slate-500'">
+                <div>2. Preparing</div>
+                <div class="mt-0.5 text-[10px] font-normal opacity-80">සූදානම් වෙමින් පවතී</div>
             </div>
-            <div class="rounded-xl p-2" :class="stepActive(3) ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' : 'bg-slate-950 text-slate-500'">
-                3. Kitchen Processing
+            <div class="rounded-xl p-2.5" :class="stepActive(3) ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-slate-950 text-slate-500'">
+                <div>3. Ready to Deliver</div>
+                <div class="mt-0.5 text-[10px] font-normal opacity-80">බෙදා හැරීමට සූදානම්</div>
             </div>
-            <div class="rounded-xl p-2" :class="stepActive(4) ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-950 text-slate-500'">
-                4. Food Completed
-            </div>
-            <div class="rounded-xl p-2" :class="stepActive(5) ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'bg-slate-950 text-slate-500'">
-                5. Takeaway / Settled
+            <div class="rounded-xl p-2.5" :class="stepActive(4) ? 'bg-emerald-500 text-slate-950 font-extrabold' : 'bg-slate-950 text-slate-500'">
+                <div>4. Completed &amp; Delivered</div>
+                <div class="mt-0.5 text-[10px] font-normal opacity-85">සම්පූර්ණයි — භාර දෙන ලදී</div>
             </div>
         </div>
     </div>
@@ -263,48 +264,39 @@ function liveOrderTracker(config) {
 
         stepActive(step) {
             if (this.order.order_status === 'cancelled') return false;
-            if (this.order.order_status === 'settled') return step <= 5;
-            if (this.order.is_food_ready || this.order.order_status === 'served') return step <= 4;
-            if (this.order.order_status === 'preparing') return step <= 3;
-            if (this.order.order_status === 'confirmed') return step <= 2;
+            if (this.order.order_status === 'settled') return step <= 4;
+            if (this.order.is_food_ready || this.order.order_status === 'served') return step <= 3;
+            if (this.order.order_status === 'preparing' || this.order.order_status === 'confirmed') return step <= 2;
             return step <= 1;
         },
 
         humanStatusLabel() {
             if (this.order.order_status === 'settled') {
-                return this.order.order_type === 'takeaway' ? 'COMPLETED & TAKEAWAY READY' : 'COMPLETED & SETTLED';
+                return 'COMPLETED & DELIVERED • සම්පූර්ණයි';
             }
             if (this.order.is_food_ready || this.order.order_status === 'served') {
-                return 'FOOD COMPLETED • AT CASHIER';
+                return 'READY TO DELIVER • බෙදා හැරීමට සූදානම්';
             }
-            if (this.order.order_status === 'preparing') {
-                return 'KITCHEN PROCESSING';
-            }
-            if (this.order.order_status === 'confirmed') {
-                return 'ACCEPTED BY SHOP';
+            if (this.order.order_status === 'preparing' || this.order.order_status === 'confirmed') {
+                return 'PREPARING • සූදානම් වෙමින් පවතී';
             }
             if (this.order.order_status === 'pending_confirmation') {
-                return 'PENDING ACCEPTANCE';
+                return 'PENDING APPROVAL • තහවුරු කිරීමට රැඳී සිටී';
             }
             return this.order.order_status.replace('_', ' ');
         },
 
         statusDescription() {
             if (this.order.order_status === 'settled') {
-                return this.order.order_type === 'takeaway'
-                    ? '✓ Your takeaway order and bill are completed! Thank you for ordering.'
-                    : '✓ Your order and bill have been completed and settled.';
+                return '✓ Order Completed & Delivered! (ඔබේ ඇණවුම සම්පූර්ණ කර භාර දෙන ලදී — ස්තූතියි!)';
             }
             if (this.order.is_food_ready || this.order.order_status === 'served') {
-                return '🍱 The kitchen has completed preparing your food and sent it to the Cashier for takeaway / final billing!';
+                return '📦 Your order is Ready to Deliver / Pickup! (ඔබේ ආහාර ඇණවුම බෙදා හැරීමට / රැගෙන යාමට සූදානම්!)';
             }
-            if (this.order.order_status === 'preparing') {
-                return '🔥 The kitchen chef is actively cooking and preparing your food items right now.';
+            if (this.order.order_status === 'preparing' || this.order.order_status === 'confirmed') {
+                return '🔥 Confirmed! Your food is being prepared in the kitchen right now. (ඇණවුම තහවුරු විය — ඔබේ ආහාර දැන් සූදානම් වෙමින් පවතී!)';
             }
-            if (this.order.order_status === 'confirmed') {
-                return '✓ The shop owner has accepted your order and dispatched it to the kitchen.';
-            }
-            return '⏳ Your pending order has been sent to the shop owner. Waiting for acceptance...';
+            return '⏳ Your order has been sent to the Cashier & Manager for confirmation. (ඇණවුම යොමු කර ඇත — තහවුරු කිරීමට රැඳී සිටී...)';
         },
 
         statusBadgeClass(status) {

@@ -13,7 +13,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', config('hotel.name', 'Odara Food Pvt Limited'))</title>
+    <title>@yield('title', config('hotel.name', 'RasaAmpara'))</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -130,10 +130,10 @@
             <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div class="flex items-center gap-3">
                     <a href="{{ route('home') }}" class="flex items-center gap-2.5 font-semibold tracking-tight text-white">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 font-bold text-slate-950 shadow-sm">OF</span>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 font-bold text-slate-950 shadow-sm">RA</span>
                         <div>
                             <span class="block text-sm font-bold leading-none">{{ config('hotel.name') }}</span>
-                            <span class="text-xs text-slate-400">QR Billing &amp; POS Suite</span>
+                            <span class="text-xs text-slate-400">Ampara Food Portal &amp; QR POS</span>
                         </div>
                     </a>
                     <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium uppercase tracking-wider text-amber-300">
@@ -142,6 +142,13 @@
                 </div>
 
                 <nav class="flex flex-wrap items-center gap-1.5 text-xs font-medium sm:text-sm">
+                    @if (auth()->user()->hasRole('super_admin'))
+                        <a href="{{ route('superadmin.shops.index') }}"
+                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('superadmin.*') ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
+                            Super Admin
+                        </a>
+                    @endif
+
                     @if (auth()->user()->hasRole(['staff', 'manager', 'admin']))
                         <a href="{{ route('staff.dashboard') }}"
                            class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('staff.*') ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
@@ -165,8 +172,12 @@
 
                     @if (auth()->user()->hasRole(['manager', 'admin']))
                         <a href="{{ route('admin.reports') }}"
-                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('admin.*', 'manager.*') ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
+                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('admin.*', 'manager.*') && request('tab') !== 'staff' ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
                             Admin &amp; Reports
+                        </a>
+                        <a href="{{ route('admin.reports', ['tab' => 'staff']) }}"
+                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('admin.*') && request('tab') === 'staff' ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
+                            👥 My Staff
                         </a>
                     @endif
 
@@ -190,6 +201,77 @@
                 </nav>
             </div>
         </header>
+
+        @if (auth()->user()->hasRole(['cashier', 'manager', 'admin', 'staff']))
+            <div class="no-print mx-auto max-w-7xl px-4 pt-3"
+                 x-data="{
+                     pendingOrders: [],
+                     knownIds: [],
+                     muted: false,
+                     async pollAlerts() {
+                         try {
+                             const res = await fetch('{{ route('alerts.pending-orders') }}', { headers: { 'Accept': 'application/json' } });
+                             if (!res.ok) return;
+                             const data = await res.json();
+                             const incoming = data.pending_orders || [];
+                             const newOnes = incoming.filter(o => !this.knownIds.includes(o.id));
+                             if (this.knownIds.length > 0 && newOnes.length > 0 && !this.muted) {
+                                 this.playChime();
+                             }
+                             this.knownIds = incoming.map(o => o.id);
+                             this.pendingOrders = incoming;
+                         } catch (e) {}
+                     },
+                     playChime() {
+                         try {
+                             const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                             [880, 1174.66].forEach((freq, idx) => {
+                                 const osc = ctx.createOscillator();
+                                 const gain = ctx.createGain();
+                                 osc.type = 'sine';
+                                 osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.16);
+                                 gain.gain.setValueAtTime(0.14, ctx.currentTime + idx * 0.16);
+                                 gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.16 + 0.35);
+                                 osc.connect(gain);
+                                 gain.connect(ctx.destination);
+                                 osc.start(ctx.currentTime + idx * 0.16);
+                                 osc.stop(ctx.currentTime + idx * 0.16 + 0.36);
+                             });
+                         } catch (e) {}
+                     },
+                     init() {
+                         this.pollAlerts();
+                         setInterval(() => this.pollAlerts(), 5000);
+                     }
+                 }"
+                 x-show="pendingOrders.length > 0"
+                 x-cloak>
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-xs shadow-lg">
+                    <div class="flex items-center gap-2.5">
+                        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-500 text-sm text-white animate-bounce">🔔</span>
+                        <div>
+                            <div class="font-extrabold text-rose-200">
+                                <span x-text="pendingOrders.length"></span> New Order<span x-show="pendingOrders.length > 1">s</span> Waiting for Approval!
+                            </div>
+                            <div class="text-[11px] text-rose-100/80" x-show="pendingOrders[0]">
+                                Latest: Order #<span x-text="pendingOrders[0]?.id"></span> &bull;
+                                <strong x-text="pendingOrders[0]?.customer_name"></strong> &bull;
+                                LKR <span x-text="pendingOrders[0]?.grand_total"></span> (<span x-text="pendingOrders[0]?.created_at_human"></span>)
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="muted = !muted"
+                                class="rounded-lg border border-rose-400/30 bg-slate-900/60 px-2.5 py-1.5 text-[11px] font-bold text-rose-200 hover:bg-slate-800"
+                                x-text="muted ? '🔇 Sound Off' : '🔊 Sound On'"></button>
+                        <a :href="pendingOrders[0]?.{{ auth()->user()->hasRole(['cashier', 'manager', 'admin']) ? 'cashier_url' : 'staff_url' }}"
+                           class="rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-400">
+                            Attend Order &rarr;
+                        </a>
+                    </div>
+                </div>
+            </div>
+        @endif
     @else
         <!-- Floating Theme Switcher for Guest Self-Service & Portal Pages -->
         <div class="no-print fixed right-4 top-3 z-50">

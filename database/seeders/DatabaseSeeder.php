@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
     {
         // 1. Seed Roles
         $rolesData = [
+            Role::SUPER_ADMIN => 'Portal Super Administrator',
             Role::ADMIN => 'Shop Owner / Administrator',
             Role::MANAGER => 'Shop Duty Manager',
             Role::STAFF => 'Sales Assistant / Waitstaff',
@@ -36,6 +37,19 @@ class DatabaseSeeder extends Seeder
             );
         }
 
+        // 1A. Seed Portal Super Admin (Approves, Activates, Deactivates, and Temporarily Blocks Shops)
+        $superAdmin = User::updateOrCreate(
+            ['email' => 'superadmin@rasaampara.local'],
+            [
+                'shop_id' => null,
+                'role_id' => $roles[Role::SUPER_ADMIN]->id,
+                'name' => 'RasaAmpara Super Admin',
+                'password' => Hash::make('password'),
+                'pin_code' => Hash::make('0000'),
+                'is_active' => true,
+            ]
+        );
+
         // 1B. Seed Flagship Ampara Shop #1: Odara Food Pvt Limited
         $odaraShop = Shop::updateOrCreate(
             ['slug' => 'odara-food-ampara'],
@@ -48,6 +62,10 @@ class DatabaseSeeder extends Seeder
                 'vat_rate' => 18.00,
                 'service_charge_rate' => 10.00,
                 'max_cashier_discount' => 10.00,
+                'status' => Shop::STATUS_ACTIVE,
+                'status_reason' => null,
+                'approved_at' => now(),
+                'approved_by' => $superAdmin->id,
                 'is_active' => true,
             ]
         );
@@ -309,6 +327,10 @@ class DatabaseSeeder extends Seeder
                 'vat_rate' => 0.00,
                 'service_charge_rate' => 5.00,
                 'max_cashier_discount' => 15.00,
+                'status' => Shop::STATUS_ACTIVE,
+                'status_reason' => null,
+                'approved_at' => now(),
+                'approved_by' => $superAdmin->id,
                 'is_active' => true,
             ]
         );

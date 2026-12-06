@@ -60,6 +60,7 @@ class CustomerOrderController extends Controller
             ->get();
 
         $shop = $table->shop;
+        abort_if($shop !== null && ! $shop->isApprovedAndActive(), 403, 'This shop is currently inactive or temporarily blocked from accepting orders.');
 
         return view('guest.menu', [
             'shop' => $shop,
@@ -86,6 +87,8 @@ class CustomerOrderController extends Controller
                 ->firstOrFail();
 
             $shop = $table->shop;
+            abort_if($shop !== null && ! $shop->isApprovedAndActive(), 403, 'This shop is currently inactive or temporarily blocked from accepting orders.');
+
             $shopId = $validated['shop_id'] ?? $table->shop_id;
             $orderType = $validated['order_type'] ?? ($table->table_number === 'ONLINE-TAKEAWAY' ? 'takeaway' : 'dine_in');
             $sessionToken = (string) Str::uuid();
@@ -329,7 +332,7 @@ class CustomerOrderController extends Controller
 
         return [
             'id' => $order->id,
-            'shop_name' => $order->shop?->name ?? config('hotel.name', 'Ampara Food Portal'),
+            'shop_name' => $order->shop?->name ?? config('hotel.name', 'RasaAmpara'),
             'shop_phone' => $order->shop?->phone,
             'shop_address' => $order->shop?->address,
             'order_type' => $order->order_type ?? 'dine_in',

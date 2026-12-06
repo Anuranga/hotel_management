@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
 class AuthController extends Controller
 {
     /**
-     * Display the Ampara Food Portal multi-shop directory and signed QR table launcher.
+     * Display the RasaAmpara multi-shop directory and signed QR table launcher.
      */
     public function home(): View
     {
@@ -45,7 +45,7 @@ class AuthController extends Controller
             'shops' => $shops,
             'tables' => $tables,
             'staffUsers' => $staffUsers,
-            'hotelName' => (string) config('hotel.name', 'Ampara Food Portal'),
+            'hotelName' => (string) config('hotel.name', 'RasaAmpara'),
         ]);
     }
 
@@ -54,16 +54,8 @@ class AuthController extends Controller
      */
     public function showLoginForm(): View
     {
-        $demoUsers = User::query()
-            ->active()
-            ->with(['role', 'shop'])
-            ->orderBy('shop_id')
-            ->orderBy('role_id')
-            ->get();
-
         return view('auth.login', [
-            'demoUsers' => $demoUsers,
-            'hotelName' => (string) config('hotel.name', 'Ampara Food Portal'),
+            'hotelName' => (string) config('hotel.name', 'RasaAmpara'),
         ]);
     }
 
@@ -77,7 +69,7 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'is_active' => true], $request->boolean('remember'))) {
+        if (Auth::attempt(['email' => strtolower(trim($credentials['email'])), 'password' => $credentials['password'], 'is_active' => true], $request->boolean('remember'))) {
             $request->session()->regenerate();
 
             /** @var User $user */
@@ -88,7 +80,7 @@ class AuthController extends Controller
         }
 
         return back()->withErrors([
-            'email' => 'The provided credentials do not match an active hotel account.',
+            'email' => 'Invalid email or password. Please check your credentials and try again.',
         ])->onlyInput('email');
     }
 
@@ -111,6 +103,7 @@ class AuthController extends Controller
     private function redirectPathForRole(?string $roleName): string
     {
         return match ($roleName) {
+            Role::SUPER_ADMIN => route('superadmin.shops.index'),
             Role::ADMIN, Role::MANAGER => route('admin.reports'),
             Role::CASHIER => route('cashier.billing'),
             Role::KITCHEN => route('kitchen.display'),

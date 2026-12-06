@@ -12,6 +12,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\RestaurantTable;
 use App\Models\Role;
+use App\Models\Shop;
 use App\Models\User;
 use App\Services\OrderBillingService;
 use Carbon\Carbon;
@@ -381,7 +382,9 @@ class AdminReportController extends Controller
             'is_active' => true,
         ]);
 
-        return redirect()->back()->with('status', "{$role->label} account created for '{$validated['name']}' ({$validated['email']}).");
+        return redirect()
+            ->route('admin.reports', ['tab' => 'staff'])
+            ->with('status', "{$role->label} account created for '{$validated['name']}' ({$validated['email']}).");
     }
 
     /**
@@ -395,7 +398,9 @@ class AdminReportController extends Controller
 
         $staffUser->update(['is_active' => ! $staffUser->is_active]);
 
-        return redirect()->back()->with('status', "Account status updated for '{$staffUser->name}'.");
+        return redirect()
+            ->route('admin.reports', ['tab' => 'staff'])
+            ->with('status', "Account status updated for '{$staffUser->name}'.");
     }
 
     /**
@@ -427,5 +432,41 @@ class AdminReportController extends Controller
         ]);
 
         return redirect()->back()->with('status', "Shop settings and tax/discount defaults updated for '{$shop->name}'.");
+    }
+
+    /**
+     * Allow an approved Shop Owner to toggle their shop Online (active) or Offline (inactive).
+     */
+    public function toggleShopOnline(Request $request): RedirectResponse
+    {
+        $shop = $request->user()?->shop;
+        abort_if($shop === null, 404, 'No shop profile associated with this account.');
+
+        if ($shop->status === Shop::STATUS_PENDING) {
+            return back()->withErrors([
+                'shop' => 'Your shop is awaiting Super Admin approval before it can go online.',
+            ]);
+        }
+
+        if ($shop->status === Shop::STATUS_BLOCKED) {
+            return back()->withErrors([
+                'shop' => 'Your shop is temporarily blocked by the Super Admin and cannot go online until unblocked.',
+            ]);
+        }
+
+        $goingOnline = ! $shop->isApprovedAndActive();
+
+        $shop->update([
+            'status' => $goingOnline ? Shop::STATUS_ACTIVE : Shop::STATUS_INACTIVE,
+            'is_active' => $goingOnline,
+            'status_reason' => $goingOnline ? null : 'Shop temporarily switched offline by owner.',
+        ]);
+
+        return back()->with(
+            'status',
+            $goingOnline
+                ? "Your shop '{$shop->name}' is now ONLINE and accepting customer orders on RasaAmpara!"
+                : "Your shop '{$shop->name}' is now OFFLINE (paused from customer orders)."
+        );
     }
 }

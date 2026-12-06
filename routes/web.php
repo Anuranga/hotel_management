@@ -7,6 +7,7 @@ use App\Http\Controllers\CustomerOrderController;
 use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\ShopPortalController;
 use App\Http\Controllers\StaffOrderController;
+use App\Http\Controllers\SuperAdminShopController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -45,6 +46,14 @@ Route::middleware('table.session')->group(function (): void {
 
 Route::get('/order/{order}/receipt', [CustomerOrderController::class, 'digitalReceipt'])
     ->name('order.receipt');
+
+Route::prefix('super-admin')
+    ->name('superadmin.')
+    ->middleware(['auth', 'role:super_admin'])
+    ->group(function (): void {
+        Route::get('/shops', [SuperAdminShopController::class, 'index'])->name('shops.index');
+        Route::post('/shops/{shop}/status', [SuperAdminShopController::class, 'updateStatus'])->name('shops.status');
+    });
 
 /*
 |--------------------------------------------------------------------------
@@ -88,10 +97,16 @@ Route::prefix('cashier')
     ->middleware(['auth', 'role:cashier,manager,admin'])
     ->group(function (): void {
         Route::get('/billing', [CashierBillingController::class, 'index'])->name('billing');
+        Route::post('/orders/{order}/approve', [CashierBillingController::class, 'approveOrder'])->name('orders.approve');
+        Route::post('/orders/{order}/ready-to-deliver', [CashierBillingController::class, 'markReadyToDeliver'])->name('orders.ready-to-deliver');
         Route::post('/orders/{order}/discount', [CashierBillingController::class, 'applyDiscount'])->name('orders.discount');
         Route::post('/orders/{order}/append', [CashierBillingController::class, 'appendCashierItems'])->name('orders.append');
         Route::post('/orders/{order}/settle', [CashierBillingController::class, 'settle'])->name('orders.settle');
     });
+
+Route::get('/alerts/pending-orders', [CashierBillingController::class, 'pendingAlerts'])
+    ->middleware(['auth', 'role:cashier,manager,admin,staff'])
+    ->name('alerts.pending-orders');
 
 /*
 |--------------------------------------------------------------------------
@@ -116,6 +131,7 @@ Route::prefix('admin')
 
         Route::post('/staff', [AdminReportController::class, 'storeStaffUser'])->name('staff.store');
         Route::post('/staff/{staffUser}/toggle', [AdminReportController::class, 'toggleStaffUser'])->name('staff.toggle');
+        Route::post('/shop/toggle-online', [AdminReportController::class, 'toggleShopOnline'])->name('shop.toggle-online');
         Route::put('/shop-settings', [AdminReportController::class, 'updateShopSettings'])->name('shop.settings.update');
     });
 

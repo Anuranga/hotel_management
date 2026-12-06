@@ -3,18 +3,65 @@
 @section('title', 'Management & Administrative Console — ' . config('hotel.name'))
 
 @section('content')
-<div class="mx-auto max-w-7xl px-4 py-6" x-data="{ tab: @js(request('tab', 'reports')), editItem: null }">
+@php
+    $defaultTab = request('tab', $errors->hasAny(['email', 'role_name', 'password', 'pin_code']) ? 'staff' : 'reports');
+@endphp
+<div class="mx-auto max-w-7xl px-4 py-6" x-data="{ tab: @js($defaultTab), editItem: null }">
+
+    @if ($shop && ! $shop->isApprovedAndActive())
+        @php
+            $bannerStyle = match ($shop->status) {
+                \App\Models\Shop::STATUS_BLOCKED => 'border-rose-500/50 bg-rose-500/15 text-rose-200',
+                \App\Models\Shop::STATUS_PENDING => 'border-amber-500/50 bg-amber-500/15 text-amber-200',
+                default => 'border-slate-600 bg-slate-800/80 text-slate-200',
+            };
+        @endphp
+        <div class="mb-5 rounded-2xl border px-5 py-4 text-xs shadow-lg {{ $bannerStyle }}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <span class="font-extrabold uppercase tracking-wider">Storefront Status: {{ $shop->statusLabel() }}</span>
+                    <p class="mt-1 opacity-90">
+                        @if ($shop->status === \App\Models\Shop::STATUS_PENDING)
+                            Your shop is currently awaiting RasaAmpara Super Admin approval. You can configure your master food menu, tables, and staff accounts now — your public storefront will automatically appear once approved.
+                        @elseif ($shop->status === \App\Models\Shop::STATUS_BLOCKED)
+                            Your shop has been temporarily blocked by the RasaAmpara Super Admin and is hidden from public customer ordering.
+                        @else
+                            Your shop is currently marked Inactive and is hidden from public customer ordering.
+                        @endif
+                    </p>
+                    @if ($shop->status_reason)
+                        <p class="mt-1 font-semibold">Super Admin Note: {{ $shop->status_reason }}</p>
+                    @endif
+                </div>
+            </div>
+        </div>
+    @endif
 
     <!-- Top Header & Navigation Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
         <div>
             <span class="text-xs font-bold uppercase tracking-wider text-amber-400">
-                {{ $shop?->name ?? 'Ampara Food Portal' }} &bull; Shop Owner &amp; Management Console ({{ $viewer?->hasRole('admin') ? 'Owner / Admin — Unmasked PII' : 'Manager View — Phone PII Masked' }})
+                {{ $shop?->name ?? 'RasaAmpara' }} &bull; Shop Owner &amp; Management Console ({{ $viewer?->hasRole('admin') ? 'Owner / Admin — Unmasked PII' : 'Manager View — Phone PII Masked' }})
             </span>
             <h1 class="mt-1 text-2xl font-extrabold text-white">Shift Ledger, Master Food Items, Team Accounts, Tables &amp; Audit Trails</h1>
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            @if ($shop && in_array($shop->status, [\App\Models\Shop::STATUS_ACTIVE, \App\Models\Shop::STATUS_INACTIVE], true))
+                <form method="POST" action="{{ route('admin.shop.toggle-online') }}"
+                      data-confirm-type="{{ $shop->isApprovedAndActive() ? 'warning' : 'success' }}"
+                      data-confirm-badge="Shop Availability"
+                      data-confirm-title="{{ $shop->isApprovedAndActive() ? 'Take Your Shop Offline?' : 'Make Your Shop Online?' }}"
+                      data-confirm-message="{{ $shop->isApprovedAndActive() ? 'Customers will not be able to place new orders until you switch your shop back online.' : 'Your shop will appear live on RasaAmpara and start accepting customer orders immediately.' }}"
+                      data-confirm-button="{{ $shop->isApprovedAndActive() ? 'Yes, Go Offline' : 'Yes, Go Online Now' }}">
+                    @csrf
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold shadow transition {{ $shop->isApprovedAndActive() ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950' : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' }}">
+                        <span class="h-2 w-2 rounded-full {{ $shop->isApprovedAndActive() ? 'bg-emerald-400 animate-pulse' : 'bg-slate-950' }}"></span>
+                        {{ $shop->isApprovedAndActive() ? 'Shop Online (Click to Pause)' : 'Make Shop Online' }}
+                    </button>
+                </form>
+            @endif
             <button type="button" @click="tab = 'reports'"
                     :class="tab === 'reports' ? 'bg-amber-500 text-slate-950 font-extrabold' : 'bg-slate-800 text-slate-300'"
                     class="rounded-xl px-4 py-2 text-xs transition">
@@ -363,36 +410,36 @@
                     @csrf
                     <div>
                         <label class="block text-slate-400">Employee Full Name *</label>
-                        <input type="text" name="name" required placeholder="e.g., Ruwan Jayasuriya"
+                        <input type="text" name="name" value="{{ old('name') }}" required placeholder="e.g., Ruwan Jayasuriya"
                                class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div>
                             <label class="block text-slate-400">Login Email *</label>
-                            <input type="email" name="email" required placeholder="cashier@myshop.lk"
+                            <input type="email" name="email" value="{{ old('email') }}" required autocomplete="off" placeholder="cashier@myshop.lk"
                                    class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
                         </div>
                         <div>
                             <label class="block text-slate-400">Assigned Role *</label>
                             <select name="role_name" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
-                                <option value="manager">Manager (Approves Discounts)</option>
-                                <option value="staff">Sales Assistant / Waitstaff</option>
-                                <option value="kitchen">Kitchen / Food Maker (Chef)</option>
-                                <option value="cashier">Cashier &amp; Billing Officer</option>
+                                <option value="manager" @selected(old('role_name') === 'manager')>Manager (Approves Orders &amp; Discounts)</option>
+                                <option value="staff" @selected(old('role_name') === 'staff')>Sales Assistant / Waitstaff</option>
+                                <option value="kitchen" @selected(old('role_name') === 'kitchen')>Kitchen / Food Maker (Chef)</option>
+                                <option value="cashier" @selected(old('role_name') === 'cashier')>Cashier &amp; Billing Officer</option>
                             </select>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         <div>
                             <label class="block text-slate-400">Login Password *</label>
-                            <input type="password" name="password" required minlength="6" placeholder="Min 6 characters"
+                            <input type="password" name="password" required minlength="6" autocomplete="new-password" placeholder="Min 6 characters"
                                    class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
                         </div>
                         <div>
                             <label class="block text-amber-400">4-Digit Manager PIN (Optional)</label>
-                            <input type="password" name="pin_code" pattern="[0-9]{4}" maxlength="4" placeholder="1234 (For Managers)"
+                            <input type="text" inputmode="numeric" name="pin_code" value="{{ old('pin_code') }}" autocomplete="off" pattern="[0-9]{4}" maxlength="4" placeholder="1234 (Managers only)"
                                    class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white">
                         </div>
                     </div>
@@ -410,7 +457,7 @@
                           data-confirm-type="warning"
                           data-confirm-badge="Shop Profile Update"
                           data-confirm-title="Save Updated Shop Settings?"
-                          data-confirm-message="These settings update your public Ampara Food Portal storefront and default tax/service rates."
+                          data-confirm-message="These settings update your public RasaAmpara storefront and default tax/service rates."
                           data-confirm-button="Yes, Save Shop Settings">
                         @csrf
                         @method('PUT')

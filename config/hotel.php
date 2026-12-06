@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'name' => env('HOTEL_NAME', env('APP_NAME', 'Odara Food Pvt Limited')),
+    'name' => env('HOTEL_NAME', env('APP_NAME', 'RasaAmpara')),
     'vat_rate' => (float) env('HOTEL_VAT_RATE', 18.00),
     'service_charge_rate' => (float) env('HOTEL_SERVICE_CHARGE_RATE', 10.00),
     'max_cashier_discount_percentage' => (float) env('HOTEL_MAX_CASHIER_DISCOUNT', 10.00),
@@ -13,7 +13,7 @@ return [
         'enabled' => (bool) env('HOTEL_SMS_ENABLED', true),
         'endpoint' => env('HOTEL_SMS_ENDPOINT', 'https://api.sms-gateway.local/v1/send'),
         'api_key' => env('HOTEL_SMS_API_KEY', 'local-dev-sms-key'),
-        'sender_id' => env('HOTEL_SMS_SENDER_ID', 'ODARAFOOD'),
+        'sender_id' => env('HOTEL_SMS_SENDER_ID', 'RASAAMPARA'),
         'rate_limit_per_minute' => (int) env('HOTEL_SMS_RATE_LIMIT', 5),
     ],
 ];

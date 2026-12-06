@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Track My Food Orders — Ampara Food Portal')
+@section('title', 'Track My Food Orders — RasaAmpara')
 
 @section('content')
 <div class="mx-auto max-w-4xl px-4 py-8">
     <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Ampara Food Portal &bull; Live Customer Order Tracker</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">RasaAmpara &bull; Live Customer Order Tracker</span>
                 <h1 class="mt-1 text-2xl font-extrabold text-white">Track Your Pending, Processing &amp; Takeaway Orders</h1>
                 <p class="text-xs text-slate-400">Enter your mobile phone number or Order ID to view real-time preparation status and your itemized bill.</p>
             </div>
@@ -61,24 +61,20 @@
 
                     <div class="text-right">
                         @if ($ord->order_status === 'pending_confirmation')
-                            <span class="inline-block rounded-full bg-amber-500/20 border border-amber-500/40 px-3 py-1 text-xs font-extrabold text-amber-300">
-                                ⏳ Pending Shop Owner Acceptance
+                            <span class="inline-block rounded-full border border-amber-500/40 bg-amber-500/20 px-3 py-1 text-xs font-extrabold text-amber-300">
+                                ⏳ Pending Approval &bull; තහවුරු කිරීමට රැඳී සිටී
                             </span>
-                        @elseif ($ord->order_status === 'confirmed' && ! $allReady)
-                            <span class="inline-block rounded-full bg-sky-500/20 border border-sky-500/40 px-3 py-1 text-xs font-extrabold text-sky-300">
-                                ✓ Accepted by Shop — Sent to Kitchen
-                            </span>
-                        @elseif ($ord->order_status === 'preparing' && ! $allReady)
-                            <span class="inline-block rounded-full bg-purple-500/20 border border-purple-500/40 px-3 py-1 text-xs font-extrabold text-purple-300">
-                                🔥 Kitchen Processing / Preparing Food
+                        @elseif (in_array($ord->order_status, ['confirmed', 'preparing'], true) && ! $allReady)
+                            <span class="inline-block rounded-full border border-purple-500/40 bg-purple-500/20 px-3 py-1 text-xs font-extrabold text-purple-300">
+                                🔥 Preparing &bull; සූදානම් වෙමින් පවතී
                             </span>
                         @elseif (($allReady || $ord->order_status === 'served') && $ord->order_status !== 'settled')
-                            <span class="inline-block rounded-full bg-emerald-500/20 border border-emerald-500/40 px-3 py-1 text-xs font-extrabold text-emerald-300">
-                                🍱 Food Completed — At Cashier for Takeaway / Billing
+                            <span class="inline-block rounded-full border border-sky-500/40 bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">
+                                📦 Ready to Deliver &bull; බෙදා හැරීමට සූදානම්
                             </span>
                         @elseif ($ord->order_status === 'settled')
                             <span class="inline-block rounded-full bg-emerald-500 px-3 py-1 text-xs font-extrabold text-slate-950">
-                                ✓ Completed &amp; Ready for Takeaway / Settled
+                                ✓ Completed &amp; Delivered &bull; සම්පූර්ණයි
                             </span>
                         @else
                             <span class="inline-block rounded-full bg-rose-500/20 px-3 py-1 text-xs font-extrabold text-rose-300">

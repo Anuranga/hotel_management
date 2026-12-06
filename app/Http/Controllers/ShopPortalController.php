@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 class ShopPortalController extends Controller
 {
     /**
-     * Show the Shop Owner self-registration form for Ampara Food Portal.
+     * Show the Shop Owner self-registration form for RasaAmpara.
      */
     public function showRegisterForm(): View
     {
@@ -65,7 +65,9 @@ class ShopPortalController extends Controller
                 'vat_rate' => round((float) $validated['vat_rate'], 2),
                 'service_charge_rate' => round((float) $validated['service_charge_rate'], 2),
                 'max_cashier_discount' => 10.00,
-                'is_active' => true,
+                'status' => Shop::STATUS_PENDING,
+                'status_reason' => 'Awaiting Super Admin review and approval before going live on RasaAmpara.',
+                'is_active' => false,
             ]);
 
             $adminRole = Role::firstOrCreate(
@@ -119,7 +121,7 @@ class ShopPortalController extends Controller
 
         return redirect()
             ->route('admin.reports', ['tab' => 'menu'])
-            ->with('status', "Welcome to Ampara Food Portal! Your shop '{$owner->shop?->name}' is live. Add your master food items and team accounts below.");
+            ->with('status', "Welcome to RasaAmpara! Your shop '{$owner->shop?->name}' has been submitted for Super Admin approval. You can prepare your menu items and staff accounts now; your storefront will go live once approved.");
     }
 
     /**
@@ -127,7 +129,7 @@ class ShopPortalController extends Controller
      */
     public function showShopMenu(Request $request, Shop $shop): View
     {
-        abort_unless($shop->is_active, 404, 'This shop is currently offline.');
+        abort_unless($shop->isApprovedAndActive(), 404, 'This shop is currently offline or awaiting approval.');
 
         $tables = RestaurantTable::query()
             ->where('shop_id', $shop->id)
