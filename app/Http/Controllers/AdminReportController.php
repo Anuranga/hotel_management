@@ -14,6 +14,7 @@ use App\Models\RestaurantTable;
 use App\Models\Role;
 use App\Models\Shop;
 use App\Models\User;
+use App\Services\MenuTextParserService;
 use App\Services\OrderBillingService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -468,5 +469,30 @@ class AdminReportController extends Controller
                 ? "Your shop '{$shop->name}' is now ONLINE and accepting customer orders on RasaAmpara!"
                 : "Your shop '{$shop->name}' is now OFFLINE (paused from customer orders)."
         );
+    }
+
+    /**
+     * Bulk-import pasted Markdown/text menu items into the logged-in Shop Owner's shop.
+     */
+    public function bulkImportMenuText(Request $request, MenuTextParserService $parser): RedirectResponse
+    {
+        $shop = $request->user()?->shop;
+        abort_if($shop === null, 404, 'No shop profile associated with this account.');
+
+        $validated = $request->validate([
+            'menu_text' => ['required', 'string', 'min:5', 'max:65000'],
+        ]);
+
+        $stats = $parser->importIntoShop($shop, $validated['menu_text']);
+
+        if ($stats['total_parsed'] === 0) {
+            return redirect()
+                ->route('admin.reports', ['tab' => 'menu'])
+                ->withErrors(['menu_text' => 'No valid menu items with prices were detected.']);
+        }
+
+        return redirect()
+            ->route('admin.reports', ['tab' => 'menu'])
+            ->with('status', "Bulk menu import complete! Added {$stats['items_created']} new items, updated {$stats['items_updated']} items across {$stats['categories_created']} new categories.");
     }
 }

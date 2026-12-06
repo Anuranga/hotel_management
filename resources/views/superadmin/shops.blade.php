@@ -3,7 +3,7 @@
 @section('title', 'Super Admin — Shop Governance Console | RasaAmpara')
 
 @section('content')
-<div class="mx-auto max-w-7xl px-4 py-8">
+<div class="mx-auto max-w-7xl px-4 py-8" x-data="{ showOnboard: {{ $errors->hasAny(['shop_name', 'phone', 'address', 'owner_email', 'menu_text']) ? 'true' : 'false' }} }">
     <!-- Top Header -->
     <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
         <div>
@@ -12,14 +12,112 @@
             </span>
             <h1 class="mt-2 text-2xl font-extrabold text-white">Food Shop Approval &amp; Governance Console</h1>
             <p class="mt-1 text-xs text-slate-400">
-                Review newly registered food shops, approve them to go live on RasaAmpara, toggle shops inactive, or temporarily block non-compliant shops with full audit logging.
+                Review newly registered food shops, quick-onboard shops with bulk pasted menus, approve shops to go live, or temporarily block non-compliant shops.
             </p>
         </div>
 
-        <a href="{{ route('home') }}"
-           class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 transition hover:border-amber-500">
-            View Public Portal &rarr;
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" @click="showOnboard = !showOnboard"
+                    class="rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow transition hover:bg-amber-400">
+                ⚡ Quick Onboard Shop + Paste Menu
+            </button>
+            <a href="{{ route('home') }}"
+               class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 transition hover:border-amber-500">
+                View Public Portal &rarr;
+            </a>
+        </div>
+    </div>
+
+    @if (session('created_shop_credentials'))
+        @php
+            $creds = session('created_shop_credentials');
+        @endphp
+        <div class="mt-5 rounded-3xl border border-emerald-500/50 bg-emerald-500/10 p-5 text-xs text-emerald-100 shadow-lg">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <span class="rounded-full bg-emerald-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-slate-950">New Shop Live &amp; Ready</span>
+                    <h2 class="mt-1.5 text-lg font-extrabold text-white">{{ $creds['shop_name'] }} — Default Admin Credentials</h2>
+                    <div class="mt-2 grid gap-1.5 font-mono text-xs sm:grid-cols-3">
+                        <div class="rounded-xl bg-slate-950/70 px-3 py-2">Email: <strong class="text-amber-300">{{ $creds['email'] }}</strong></div>
+                        <div class="rounded-xl bg-slate-950/70 px-3 py-2">Password: <strong class="text-amber-300">{{ $creds['password'] }}</strong></div>
+                        <div class="rounded-xl bg-slate-950/70 px-3 py-2">Admin PIN: <strong class="text-amber-300">{{ $creds['pin_code'] }}</strong></div>
+                    </div>
+                    <p class="mt-2 text-emerald-200">
+                        Imported <strong>{{ $creds['items_created'] }}</strong> items across <strong>{{ $creds['categories_created'] }}</strong> categories.
+                    </p>
+                </div>
+                <a href="{{ $creds['storefront_url'] }}" target="_blank"
+                   class="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow hover:bg-emerald-400">
+                    Open Live Menu &rarr;
+                </a>
+            </div>
+        </div>
+    @endif
+
+    <!-- Collapsible Quick Onboard Shop + Bulk Menu Importer -->
+    <div x-show="showOnboard" x-cloak x-transition class="mt-6 rounded-3xl border border-amber-500/40 bg-slate-900 p-6 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div>
+                <h2 class="text-base font-extrabold text-amber-400">⚡ Quick Onboard Shop &amp; Bulk Import Menu Text</h2>
+                <p class="text-xs text-slate-400">Creates an active shop, auto-generates its default Shop Owner/Admin login from the shop name, and imports Markdown tables (M/L or Single Price) or plain text lists.</p>
+            </div>
+            <button type="button" @click="showOnboard = false" class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:text-white">Close &times;</button>
+        </div>
+
+        <form method="POST" action="{{ route('superadmin.shops.quick-onboard') }}" class="mt-5 space-y-4 text-xs">
+            @csrf
+            <div class="grid gap-3 sm:grid-cols-3">
+                <div>
+                    <label class="block font-bold uppercase tracking-wider text-slate-400">Shop Name *</label>
+                    <input type="text" name="shop_name" value="{{ old('shop_name') }}" required placeholder="e.g., Kasara"
+                           class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase tracking-wider text-slate-400">Phone *</label>
+                    <input type="text" name="phone" value="{{ old('phone') }}" required placeholder="e.g., 0637284050"
+                           class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase tracking-wider text-slate-400">Ampara Address *</label>
+                    <input type="text" name="address" value="{{ old('address', 'Ampara Town') }}" required placeholder="e.g., Main Street, Ampara"
+                           class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">
+                </div>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-4">
+                <div>
+                    <label class="block font-bold uppercase tracking-wider text-slate-400">Owner Name (Optional)</label>
+                    <input type="text" name="owner_name" value="{{ old('owner_name') }}" placeholder="Auto: <Shop Name> Owner"
+                           class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase tracking-wider text-slate-400">Default Admin Email (Optional)</label>
+                    <input type="email" name="owner_email" value="{{ old('owner_email') }}" placeholder="Auto: shop-slug@rasaampara.local"
+                           class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase tracking-wider text-slate-400">Default Password (Optional)</label>
+                    <input type="text" name="owner_password" value="{{ old('owner_password') }}" placeholder="Default: password"
+                           class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                </div>
+                <div>
+                    <label class="block font-bold uppercase tracking-wider text-slate-400">4-Digit Admin PIN (Optional)</label>
+                    <input type="text" inputmode="numeric" name="pin_code" value="{{ old('pin_code') }}" maxlength="4" placeholder="Default: 1234"
+                           class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="block font-bold uppercase tracking-wider text-amber-400">Paste Menu Text (Markdown Tables, M/L Sizes, or "Item - Price" Lines)</label>
+                <textarea name="menu_text" rows="10"
+                          placeholder="### Rice Varieties&#10;| Item | M (Rs.) | L (Rs.) |&#10;| Vegetable Rice | 500 | 700 |&#10;| Chicken Rice | 600 | 1000 |"
+                          class="mt-1 w-full rounded-2xl border border-slate-700 bg-slate-950 p-3.5 font-mono text-xs text-white focus:border-amber-500 focus:outline-none">{{ old('menu_text') }}</textarea>
+            </div>
+
+            <button type="submit" class="rounded-2xl bg-emerald-500 px-6 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-400">
+                ✓ Create Shop, Auto-Create Admin Account &amp; Import All Menu Items
+            </button>
+        </form>
     </div>
 
     <!-- Summary KPI Cards -->

@@ -4,14 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Order;
+use App\Models\RestaurantTable;
+use App\Models\Role;
 use App\Models\Shop;
+use App\Models\User;
+use App\Services\MenuTextParserService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class SuperAdminShopController extends Controller
 {
+    public function __construct(public MenuTextParserService $menuTextParser) {}
+
     /**
      * Display the Super Admin Shop Governance Console (Approve, Activate, Deactivate, Temporarily Block).
      */
@@ -125,5 +134,153 @@ class SuperAdminShopController extends Controller
         };
 
         return back()->with('status', $message);
+    }
+
+    /**
+     * Quick-onboard a new Food Shop, auto-generate its default Owner/Admin account from the shop name,
+     * create starter tables, and bulk-import its pasted Markdown/text menu in one step.
+     */
+    public function quickOnboardShop(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'shop_name' => ['required', 'string', 'min:2', 'max:140'],
+            'owner_name' => ['nullable', 'string', 'max:120'],
+            'phone' => ['required', 'string', 'max:30'],
+            'address' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:600'],
+            'owner_email' => ['nullable', 'email', 'max:150', 'unique:users,email'],
+            'owner_password' => ['nullable', 'string', 'min:6'],
+            'pin_code' => ['nullable', 'digits:4'],
+            'menu_text' => ['nullable', 'string', 'max:65000'],
+        ]);
+
+        $plainPassword = ! empty($validated['owner_password']) ? $validated['owner_password'] : 'password';
+        $plainPin = ! empty($validated['pin_code']) ? $validated['pin_code'] : '1234';
+
+        /** @var array{shop: Shop, owner: User} $created */
+        $created = DB::transaction(function () use ($validated, $plainPassword, $plainPin): array {
+            $shopName = trim(strip_tags($validated['shop_name']));
+            $baseSlug = Str::slug($shopName) ?: 'ampara-shop';
+            $slug = $baseSlug;
+            $counter = 2;
+
+            while (Shop::where('slug', $slug)->exists()) {
+                $slug = "{$baseSlug}-{$counter}";
+                $counter++;
+            }
+
+            $ownerEmail = ! empty($validated['owner_email'])
+                ? strtolower(trim($validated['owner_email']))
+                : "{$slug}@rasaampara.local";
+
+            $emailCounter = 2;
+            while (User::where('email', $ownerEmail)->exists()) {
+                $ownerEmail = "{$slug}-{$emailCounter}@rasaampara.local";
+                $emailCounter++;
+            }
+
+            $ownerName = ! empty($validated['owner_name'])
+                ? trim(strip_tags($validated['owner_name']))
+                : "{$shopName} Owner";
+
+            $shop = Shop::create([
+                'name' => $shopName,
+                'slug' => $slug,
+                'owner_name' => $ownerName,
+                'phone' => trim(strip_tags($validated['phone'])),
+                'address' => trim(strip_tags($validated['address'])),
+                'description' => ! empty($validated['description']) ? trim(strip_tags($validated['description'])) : null,
+                'vat_rate' => 0.00,
+                'service_charge_rate' => 0.00,
+                'max_cashier_discount' => 10.00,
+                'status' => Shop::STATUS_ACTIVE,
+                'status_reason' => null,
+                'approved_at' => now(),
+                'approved_by' => Auth::id(),
+                'is_active' => true,
+            ]);
+
+            $adminRole = Role::firstOrCreate(
+                ['name' => Role::ADMIN],
+                ['label' => 'Shop Owner / Administrator']
+            );
+
+            $owner = User::create([
+                'shop_id' => $shop->id,
+                'role_id' => $adminRole->id,
+                'name' => "{$ownerName} (Admin)",
+                'email' => $ownerEmail,
+                'password' => Hash::make($plainPassword),
+                'pin_code' => Hash::make($plainPin),
+                'is_active' => true,
+            ]);
+
+            foreach (['ONLINE-TAKEAWAY', 'T-01', 'T-02', 'T-03', 'T-04'] as $tableNo) {
+                RestaurantTable::create([
+                    'shop_id' => $shop->id,
+                    'table_number' => $tableNo,
+                    'qr_token' => (string) Str::uuid(),
+                    'status' => 'vacant',
+                ]);
+            }
+
+            AuditLog::create([
+                'user_id' => Auth::id(),
+                'event_type' => 'shop_status_changed',
+                'auditable_type' => Shop::class,
+                'auditable_id' => $shop->id,
+                'old_values' => ['status' => null],
+                'new_values' => [
+                    'shop_name' => $shop->name,
+                    'status' => $shop->status,
+                    'is_active' => true,
+                    'status_reason' => 'Quick-onboarded by Super Admin',
+                ],
+                'ip_address' => request()->ip(),
+            ]);
+
+            return ['shop' => $shop, 'owner' => $owner];
+        });
+
+        $importStats = ['categories_created' => 0, 'items_created' => 0, 'items_updated' => 0, 'total_parsed' => 0];
+        if (! empty($validated['menu_text'])) {
+            $importStats = $this->menuTextParser->importIntoShop($created['shop'], $validated['menu_text']);
+        }
+
+        return redirect()
+            ->route('superadmin.shops.index')
+            ->with('status', "Shop '{$created['shop']->name}' is LIVE! Created Owner account ({$created['owner']->email}) and imported {$importStats['items_created']} menu items across {$importStats['categories_created']} categories.")
+            ->with('created_shop_credentials', [
+                'shop_name' => $created['shop']->name,
+                'storefront_url' => route('shops.menu', ['shop' => $created['shop']->slug]),
+                'email' => $created['owner']->email,
+                'password' => $plainPassword,
+                'pin_code' => $plainPin,
+                'items_created' => $importStats['items_created'],
+                'categories_created' => $importStats['categories_created'],
+            ]);
+    }
+
+    /**
+     * Bulk-import pasted Markdown/text menu items into an existing shop from Super Admin Console.
+     */
+    public function importMenuForShop(Request $request, Shop $shop): RedirectResponse
+    {
+        $validated = $request->validate([
+            'menu_text' => ['required', 'string', 'min:5', 'max:65000'],
+        ]);
+
+        $stats = $this->menuTextParser->importIntoShop($shop, $validated['menu_text']);
+
+        if ($stats['total_parsed'] === 0) {
+            return back()->withErrors([
+                'menu_text' => 'No valid menu items with prices were detected. Use Markdown tables (| Item | M (Rs.) | L (Rs.) |) or "Item Name - 950" lines.',
+            ]);
+        }
+
+        return back()->with(
+            'status',
+            "Imported into '{$shop->name}': {$stats['items_created']} new items, {$stats['items_updated']} updated items across {$stats['categories_created']} new categories."
+        );
     }
 }

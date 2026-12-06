@@ -645,4 +645,58 @@ class HotelQrOrderBillingSystemTest extends TestCase
 
         $this->assertSame('settled', Order::findOrFail($orderId)->order_status);
     }
+
+    public function test_super_admin_quick_onboard_auto_creates_shop_admin_and_imports_markdown_table_menu(): void
+    {
+        $superAdmin = User::where('email', 'superadmin@rasaampara.local')->firstOrFail();
+
+        $sampleMenu = <<<'MENU'
+### රයිස් වර්ග (Rice Varieties)
+| ආහාරය (Item) | M (Rs.) | L (Rs.) |
+| --- | --- | --- |
+| වෙජිටබල් රයිස් (Vegetable Rice) | 500 | 700 |
+| චිකන් රයිස් (Chicken Rice) | 600 | 1000 |
+
+### ඩෙවල් වර්ග (Devilled Varieties)
+| ආහාරය (Item) | Price (Rs.) |
+| --- | --- |
+| චිකන් ඩෙවල් (Chicken Devilled) | 1300 |
+
+### Kasara Special Set Menu
+* **M:** Rs. 650/-
+* **L:** Rs. 900/-
+MENU;
+
+        $this->actingAs($superAdmin)
+            ->post(route('superadmin.shops.quick-onboard'), [
+                'shop_name' => 'Kasara Test Kitchen',
+                'phone' => '063 728 40 50',
+                'address' => 'Ampara Town',
+                'menu_text' => $sampleMenu,
+            ])
+            ->assertRedirect(route('superadmin.shops.index'))
+            ->assertSessionHas('created_shop_credentials');
+
+        $shop = Shop::where('slug', 'kasara-test-kitchen')->firstOrFail();
+        $this->assertSame(Shop::STATUS_ACTIVE, $shop->status);
+        $this->assertTrue($shop->is_active);
+
+        $owner = User::where('email', 'kasara-test-kitchen@rasaampara.local')->firstOrFail();
+        $this->assertSame($shop->id, $owner->shop_id);
+        $this->assertTrue($owner->hasRole('admin'));
+
+        // 2 M/L rice items (=4) + 1 devilled (=1) + 2 set menu sizes (=2) = 7 items across 3 categories
+        $this->assertSame(3, Category::where('shop_id', $shop->id)->count());
+        $this->assertSame(7, MenuItem::where('shop_id', $shop->id)->count());
+        $this->assertDatabaseHas('menu_items', [
+            'shop_id' => $shop->id,
+            'name' => 'වෙජිටබල් රයිස් (Vegetable Rice) (M)',
+            'price' => 500.00,
+        ]);
+        $this->assertDatabaseHas('menu_items', [
+            'shop_id' => $shop->id,
+            'name' => 'Kasara Special Set Menu (L)',
+            'price' => 900.00,
+        ]);
+    }
 }

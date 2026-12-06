@@ -52,6 +52,8 @@ Route::prefix('super-admin')
     ->middleware(['auth', 'role:super_admin'])
     ->group(function (): void {
         Route::get('/shops', [SuperAdminShopController::class, 'index'])->name('shops.index');
+        Route::post('/shops/quick-onboard', [SuperAdminShopController::class, 'quickOnboardShop'])->name('shops.quick-onboard');
+        Route::post('/shops/{shop}/import-menu', [SuperAdminShopController::class, 'importMenuForShop'])->name('shops.import-menu');
         Route::post('/shops/{shop}/status', [SuperAdminShopController::class, 'updateStatus'])->name('shops.status');
     });
 
@@ -123,6 +125,7 @@ Route::prefix('admin')
         Route::delete('/categories/{category}', [AdminReportController::class, 'destroyCategory'])->name('categories.destroy');
 
         Route::post('/menu-items', [AdminReportController::class, 'storeMenuItem'])->name('menu-items.store');
+        Route::post('/menu-items/bulk-import', [AdminReportController::class, 'bulkImportMenuText'])->name('menu-items.bulk-import');
         Route::put('/menu-items/{menuItem}', [AdminReportController::class, 'updateMenuItem'])->name('menu-items.update');
         Route::post('/menu-items/{menuItem}/toggle-availability', [AdminReportController::class, 'toggleAvailability'])->name('menu-items.toggle');
 

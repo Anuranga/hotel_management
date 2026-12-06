@@ -262,6 +262,20 @@
                 </form>
             </div>
 
+            <div class="rounded-3xl border border-emerald-500/30 bg-slate-900 p-6">
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-emerald-400">📋 Bulk Paste Menu Text</h2>
+                <p class="mt-1 text-xs text-slate-400">Paste Markdown tables (M/L or Single Price) or <code class="text-amber-300">Item - Price</code> lines to auto-create categories &amp; items.</p>
+                <form method="POST" action="{{ route('admin.menu-items.bulk-import') }}" class="mt-3 space-y-3 text-xs">
+                    @csrf
+                    <textarea name="menu_text" rows="5" required
+                              placeholder="### Rice Varieties&#10;| Item | M (Rs.) | L (Rs.) |&#10;| Chicken Rice | 600 | 1000 |"
+                              class="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none">{{ old('menu_text') }}</textarea>
+                    <button type="submit" class="w-full rounded-xl bg-emerald-500 py-2.5 font-extrabold text-slate-950 hover:bg-emerald-400">
+                        ⚡ Import Pasted Menu Items
+                    </button>
+                </form>
+            </div>
+
             <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6">
                 <h2 class="text-sm font-extrabold uppercase tracking-wider text-amber-400">Add New Menu SKU</h2>
                 <form method="POST" action="{{ route('admin.menu-items.store') }}" class="mt-4 space-y-3 text-xs">
