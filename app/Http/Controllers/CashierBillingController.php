@@ -193,10 +193,17 @@ class CashierBillingController extends Controller
     }
 
     /**
-     * Allow Cashier to append additional menu items directly at the billing counter before settlement.
+     * Allow Manager/Admin to append additional menu items at the billing counter before settlement.
+     * Cashiers are strictly prevented from editing or modifying order items.
      */
     public function appendCashierItems(AppendOrderItemsRequest $request, Order $order): JsonResponse|RedirectResponse
     {
+        abort_unless(
+            $request->user()?->hasRole(['manager', 'admin']),
+            403,
+            'Cashiers cannot edit or modify order items.'
+        );
+
         $validated = $request->validated();
 
         DB::transaction(function () use ($order, $validated): void {

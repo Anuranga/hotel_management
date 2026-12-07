@@ -622,7 +622,19 @@ class HotelQrOrderBillingSystemTest extends TestCase
             ->assertJsonPath('pending_count', 1)
             ->assertJsonPath('pending_orders.0.id', $orderId);
 
-        // 3. Cashier approves & prints bill -> status changes to 'preparing' and redirects with print=1
+        // 3. Cashier CANNOT edit/append or cancel/delete order items (403 Forbidden)
+        $orderModel = Order::with('items')->findOrFail($orderId);
+        $this->actingAs($cashier)
+            ->postJson(route('cashier.orders.append', ['order' => $orderId]), [
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($cashier)
+            ->postJson(route('staff.items.cancel', ['item' => $orderModel->items->firstOrFail()->id]))
+            ->assertForbidden();
+
+        // 4. Cashier approves & prints bill -> status changes to 'preparing' and redirects with print=1
         $this->actingAs($cashier)
             ->post(route('cashier.orders.approve', ['order' => $orderId]), ['print_bill' => 1])
             ->assertRedirect(route('cashier.billing', ['order_id' => $orderId, 'print' => 1]));

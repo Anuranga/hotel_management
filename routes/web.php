@@ -102,7 +102,9 @@ Route::prefix('cashier')
         Route::post('/orders/{order}/approve', [CashierBillingController::class, 'approveOrder'])->name('orders.approve');
         Route::post('/orders/{order}/ready-to-deliver', [CashierBillingController::class, 'markReadyToDeliver'])->name('orders.ready-to-deliver');
         Route::post('/orders/{order}/discount', [CashierBillingController::class, 'applyDiscount'])->name('orders.discount');
-        Route::post('/orders/{order}/append', [CashierBillingController::class, 'appendCashierItems'])->name('orders.append');
+        Route::post('/orders/{order}/append', [CashierBillingController::class, 'appendCashierItems'])
+            ->middleware('role:manager,admin')
+            ->name('orders.append');
         Route::post('/orders/{order}/settle', [CashierBillingController::class, 'settle'])->name('orders.settle');
     });
 
