@@ -18,7 +18,7 @@ class SmsReceiptService
      */
     public function sendReceipt(Order $order): array
     {
-        $hotelName = (string) ($order->shop?->name ?? config('hotel.name', 'RasaAmpara'));
+        $hotelName = (string) ($order->shop?->name ?? config('hotel.name', 'AmparaFoodPortal'));
         $signedReceiptUrl = URL::signedRoute('order.receipt', ['order' => $order->id]);
 
         $message = sprintf(

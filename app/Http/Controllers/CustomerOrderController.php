@@ -332,7 +332,7 @@ class CustomerOrderController extends Controller
 
         return [
             'id' => $order->id,
-            'shop_name' => $order->shop?->name ?? config('hotel.name', 'RasaAmpara'),
+            'shop_name' => $order->shop?->name ?? config('hotel.name', 'AmparaFoodPortal'),
             'shop_phone' => $order->shop?->phone,
             'shop_address' => $order->shop?->address,
             'order_type' => $order->order_type ?? 'dine_in',

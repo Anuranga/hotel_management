@@ -91,7 +91,7 @@ class CashierBillingController extends Controller
             'viewer' => $viewer,
             'shop' => $shop,
             'maxStandardDiscount' => $shop ? (float) $shop->max_cashier_discount : (float) config('hotel.max_cashier_discount_percentage', 10.00),
-            'hotelName' => $selectedOrder?->shop?->name ?? $shop?->name ?? (string) config('hotel.name', 'RasaAmpara'),
+            'hotelName' => $selectedOrder?->shop?->name ?? $shop?->name ?? (string) config('hotel.name', 'AmparaFoodPortal'),
         ]);
     }
 

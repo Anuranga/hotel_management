@@ -1,13 +1,13 @@
 @extends('layouts.app')
 
-@section('title', 'Track My Food Orders — RasaAmpara')
+@section('title', 'Track My Food Orders — AmparaFoodPortal')
 
 @section('content')
 <div class="mx-auto max-w-4xl px-4 py-8">
     <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">RasaAmpara &bull; Live Customer Order Tracker</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-amber-400">AmparaFoodPortal &bull; Live Customer Order Tracker</span>
                 <h1 class="mt-1 text-2xl font-extrabold text-white">Track Your Pending, Processing &amp; Takeaway Orders</h1>
                 <p class="text-xs text-slate-400">Enter your mobile phone number or Order ID to view real-time preparation status and your itemized bill.</p>
             </div>

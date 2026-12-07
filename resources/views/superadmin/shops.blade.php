@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Super Admin — Shop Governance Console | RasaAmpara')
+@section('title', 'Super Admin — Shop Governance Console | AmparaFoodPortal')
 
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-8" x-data="{ showOnboard: {{ $errors->hasAny(['shop_name', 'phone', 'address', 'owner_email', 'menu_text']) ? 'true' : 'false' }} }">
@@ -8,7 +8,7 @@
     <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
         <div>
             <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-                RasaAmpara &bull; Platform Super Administrator
+                AmparaFoodPortal &bull; Platform Super Administrator
             </span>
             <h1 class="mt-2 text-2xl font-extrabold text-white">Food Shop Approval &amp; Governance Console</h1>
             <p class="mt-1 text-xs text-slate-400">
@@ -240,7 +240,7 @@
                                   data-confirm-type="success"
                                   data-confirm-badge="Super Admin Approval"
                                   data-confirm-title="Approve &amp; Activate {{ $shop->name }}?"
-                                  data-confirm-message="This shop will become immediately visible on RasaAmpara and able to receive online and dine-in orders."
+                                  data-confirm-message="This shop will become immediately visible on AmparaFoodPortal and able to receive online and dine-in orders."
                                   data-confirm-button="Yes, Approve &amp; Go Live">
                                 @csrf
                                 <input type="hidden" name="status" value="active">

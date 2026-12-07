@@ -466,7 +466,7 @@ class AdminReportController extends Controller
         return back()->with(
             'status',
             $goingOnline
-                ? "Your shop '{$shop->name}' is now ONLINE and accepting customer orders on RasaAmpara!"
+                ? "Your shop '{$shop->name}' is now ONLINE and accepting customer orders on AmparaFoodPortal!"
                 : "Your shop '{$shop->name}' is now OFFLINE (paused from customer orders)."
         );
     }

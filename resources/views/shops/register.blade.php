@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Register Your Food Shop — RasaAmpara')
+@section('title', 'Register Your Food Shop — AmparaFoodPortal')
 
 @section('content')
 <div class="mx-auto max-w-3xl px-4 py-8">
@@ -8,7 +8,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-5">
             <div>
                 <span class="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-                    RasaAmpara &bull; Vendor Onboarding
+                    AmparaFoodPortal &bull; Vendor Onboarding
                 </span>
                 <h1 class="mt-2 text-2xl font-extrabold text-white">Register Your Food Shop / Restaurant</h1>
                 <p class="mt-1 text-xs text-slate-400">
@@ -24,7 +24,7 @@
               data-confirm-type="success"
               data-confirm-badge="New Ampara Shop Registration"
               data-confirm-title="Create Your Ampara Food Shop Account?"
-              data-confirm-message="This will submit your food shop for RasaAmpara Super Admin approval and log you into your Shop Owner Console so you can set up your menu and staff immediately."
+              data-confirm-message="This will submit your food shop for AmparaFoodPortal Super Admin approval and log you into your Shop Owner Console so you can set up your menu and staff immediately."
               data-confirm-button="✓ Yes, Submit Shop Registration">
             @csrf
 

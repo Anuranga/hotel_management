@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'RasaAmpara — Order Fresh Food from Ampara Shops')
+@section('title', 'AmparaFoodPortal — Order Fresh Food from Ampara Shops')
 
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-6 sm:py-10"
@@ -25,7 +25,7 @@
                     Ampara's Live Multi-Shop Food Ordering Platform
                 </div>
                 <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-                    RasaAmpara
+                    AmparaFoodPortal
                 </h1>
                 <p class="mt-3 text-sm leading-relaxed text-slate-400 sm:text-base">
                     Discover verified local food shops in Ampara. Order freshly made Rice, Mixed Rice, Kottu, Seafood &amp; Beverages with instant kitchen updates and zero hassle.
@@ -173,7 +173,7 @@
                 </div>
             @empty
                 <div class="col-span-full rounded-3xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-400">
-                    No active food shops online right now. <a href="{{ route('shops.register') }}" class="font-bold text-amber-400 underline">Register Your Food Shop</a> to join RasaAmpara.
+                    No active food shops online right now. <a href="{{ route('shops.register') }}" class="font-bold text-amber-400 underline">Register Your Food Shop</a> to join AmparaFoodPortal.
                 </div>
             @endforelse
         </div>

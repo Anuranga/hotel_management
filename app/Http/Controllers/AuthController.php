@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
 class AuthController extends Controller
 {
     /**
-     * Display the RasaAmpara multi-shop directory and signed QR table launcher.
+     * Display the AmparaFoodPortal multi-shop directory and signed QR table launcher.
      */
     public function home(): View
     {
@@ -45,7 +45,7 @@ class AuthController extends Controller
             'shops' => $shops,
             'tables' => $tables,
             'staffUsers' => $staffUsers,
-            'hotelName' => (string) config('hotel.name', 'RasaAmpara'),
+            'hotelName' => (string) config('hotel.name', 'AmparaFoodPortal'),
         ]);
     }
 
@@ -55,7 +55,7 @@ class AuthController extends Controller
     public function showLoginForm(): View
     {
         return view('auth.login', [
-            'hotelName' => (string) config('hotel.name', 'RasaAmpara'),
+            'hotelName' => (string) config('hotel.name', 'AmparaFoodPortal'),
         ]);
     }
 

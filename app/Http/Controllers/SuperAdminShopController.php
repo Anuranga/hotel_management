@@ -127,7 +127,7 @@ class SuperAdminShopController extends Controller
         ]);
 
         $message = match ($newStatus) {
-            Shop::STATUS_ACTIVE => "Shop '{$shop->name}' has been approved and is now LIVE on RasaAmpara.",
+            Shop::STATUS_ACTIVE => "Shop '{$shop->name}' has been approved and is now LIVE on AmparaFoodPortal.",
             Shop::STATUS_INACTIVE => "Shop '{$shop->name}' has been set to INACTIVE (hidden from public portal).",
             Shop::STATUS_BLOCKED => "Shop '{$shop->name}' has been TEMPORARILY BLOCKED and removed from customer ordering.",
             default => "Shop '{$shop->name}' moved to Pending Approval.",

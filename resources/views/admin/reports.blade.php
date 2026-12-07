@@ -22,9 +22,9 @@
                     <span class="font-extrabold uppercase tracking-wider">Storefront Status: {{ $shop->statusLabel() }}</span>
                     <p class="mt-1 opacity-90">
                         @if ($shop->status === \App\Models\Shop::STATUS_PENDING)
-                            Your shop is currently awaiting RasaAmpara Super Admin approval. You can configure your master food menu, tables, and staff accounts now — your public storefront will automatically appear once approved.
+                            Your shop is currently awaiting AmparaFoodPortal Super Admin approval. You can configure your master food menu, tables, and staff accounts now — your public storefront will automatically appear once approved.
                         @elseif ($shop->status === \App\Models\Shop::STATUS_BLOCKED)
-                            Your shop has been temporarily blocked by the RasaAmpara Super Admin and is hidden from public customer ordering.
+                            Your shop has been temporarily blocked by the AmparaFoodPortal Super Admin and is hidden from public customer ordering.
                         @else
                             Your shop is currently marked Inactive and is hidden from public customer ordering.
                         @endif
@@ -41,7 +41,7 @@
     <div class="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
         <div>
             <span class="text-xs font-bold uppercase tracking-wider text-amber-400">
-                {{ $shop?->name ?? 'RasaAmpara' }} &bull; Shop Owner &amp; Management Console ({{ $viewer?->hasRole('admin') ? 'Owner / Admin — Unmasked PII' : 'Manager View — Phone PII Masked' }})
+                {{ $shop?->name ?? 'AmparaFoodPortal' }} &bull; Shop Owner &amp; Management Console ({{ $viewer?->hasRole('admin') ? 'Owner / Admin — Unmasked PII' : 'Manager View — Phone PII Masked' }})
             </span>
             <h1 class="mt-1 text-2xl font-extrabold text-white">Shift Ledger, Master Food Items, Team Accounts, Tables &amp; Audit Trails</h1>
         </div>
@@ -52,7 +52,7 @@
                       data-confirm-type="{{ $shop->isApprovedAndActive() ? 'warning' : 'success' }}"
                       data-confirm-badge="Shop Availability"
                       data-confirm-title="{{ $shop->isApprovedAndActive() ? 'Take Your Shop Offline?' : 'Make Your Shop Online?' }}"
-                      data-confirm-message="{{ $shop->isApprovedAndActive() ? 'Customers will not be able to place new orders until you switch your shop back online.' : 'Your shop will appear live on RasaAmpara and start accepting customer orders immediately.' }}"
+                      data-confirm-message="{{ $shop->isApprovedAndActive() ? 'Customers will not be able to place new orders until you switch your shop back online.' : 'Your shop will appear live on AmparaFoodPortal and start accepting customer orders immediately.' }}"
                       data-confirm-button="{{ $shop->isApprovedAndActive() ? 'Yes, Go Offline' : 'Yes, Go Online Now' }}">
                     @csrf
                     <button type="submit"
@@ -471,7 +471,7 @@
                           data-confirm-type="warning"
                           data-confirm-badge="Shop Profile Update"
                           data-confirm-title="Save Updated Shop Settings?"
-                          data-confirm-message="These settings update your public RasaAmpara storefront and default tax/service rates."
+                          data-confirm-message="These settings update your public AmparaFoodPortal storefront and default tax/service rates."
                           data-confirm-button="Yes, Save Shop Settings">
                         @csrf
                         @method('PUT')

@@ -13,7 +13,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', config('hotel.name', 'RasaAmpara'))</title>
+    <title>@yield('title', config('hotel.name', 'AmparaFoodPortal'))</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="apple-touch-icon" href="{{ asset('favicon.svg') }}">
     <meta name="theme-color" content="#f59e0b">
@@ -133,7 +133,7 @@
             <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div class="flex items-center gap-3">
                     <a href="{{ route('home') }}" class="flex items-center gap-2.5 font-semibold tracking-tight text-white">
-                        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 font-bold text-slate-950 shadow-sm">RA</span>
+                        <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 font-bold text-slate-950 shadow-sm">AF</span>
                         <div>
                             <span class="block text-sm font-bold leading-none">{{ config('hotel.name') }}</span>
                             <span class="text-xs text-slate-400">Ampara Food Portal &amp; QR POS</span>

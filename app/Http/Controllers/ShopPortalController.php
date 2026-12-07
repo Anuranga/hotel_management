@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 class ShopPortalController extends Controller
 {
     /**
-     * Show the Shop Owner self-registration form for RasaAmpara.
+     * Show the Shop Owner self-registration form for AmparaFoodPortal.
      */
     public function showRegisterForm(): View
     {
@@ -66,7 +66,7 @@ class ShopPortalController extends Controller
                 'service_charge_rate' => round((float) $validated['service_charge_rate'], 2),
                 'max_cashier_discount' => 10.00,
                 'status' => Shop::STATUS_PENDING,
-                'status_reason' => 'Awaiting Super Admin review and approval before going live on RasaAmpara.',
+                'status_reason' => 'Awaiting Super Admin review and approval before going live on AmparaFoodPortal.',
                 'is_active' => false,
             ]);
 
@@ -121,7 +121,7 @@ class ShopPortalController extends Controller
 
         return redirect()
             ->route('admin.reports', ['tab' => 'menu'])
-            ->with('status', "Welcome to RasaAmpara! Your shop '{$owner->shop?->name}' has been submitted for Super Admin approval. You can prepare your menu items and staff accounts now; your storefront will go live once approved.");
+            ->with('status', "Welcome to AmparaFoodPortal! Your shop '{$owner->shop?->name}' has been submitted for Super Admin approval. You can prepare your menu items and staff accounts now; your storefront will go live once approved.");
     }
 
     /**
