@@ -3,6 +3,20 @@
 @section('title', ($shop?->name ?? config('hotel.name')) . ' — Digital Food Menu & Online / QR Ordering')
 
 @section('content')
+<!-- Instant Pure-CSS Boot Spinner (Prevents Menu Flashing Before Name/Phone Modal Loads) -->
+<div id="guest-menu-boot-loader"
+     class="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-slate-950/95 px-6 text-center backdrop-blur-sm transition-opacity duration-200">
+    <div class="h-11 w-11 animate-spin rounded-full border-4 border-slate-700 border-t-amber-500"></div>
+    <p class="mt-4 text-sm font-extrabold text-white">{{ $shop?->name ?? config('hotel.name') }}</p>
+    <p class="mt-1 text-xs text-slate-400">Loading digital menu...</p>
+</div>
+<script>
+    setTimeout(function () {
+        var el = document.getElementById('guest-menu-boot-loader');
+        if (el) { el.style.opacity = '0'; setTimeout(function () { if (el.parentNode) el.remove(); }, 200); }
+    }, 3500);
+</script>
+
 <div class="mx-auto max-w-2xl pb-32"
      x-data="guestMenuApp({
          shopId: {{ $shop?->id ?? 'null' }},
@@ -14,7 +28,8 @@
          initialCategory: @js($categories->first()?->slug ?? 'all'),
          oldName: @js(old('customer_name', '')),
          oldPhone: @js(old('customer_phone', '')),
-     })">
+     })"
+     x-init="init()">
 
     <!-- Mobile Sticky Top Bar -->
     <div class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 px-4 py-3.5 backdrop-blur">
@@ -419,16 +434,28 @@
 @push('scripts')
 <script>
 function guestMenuApp(config) {
+    const savedName = config.oldName || localStorage.getItem('ampara_guest_name') || '';
+    const savedPhone = config.oldPhone || localStorage.getItem('ampara_guest_phone') || '';
+    const hasSavedValidGuest = Boolean(savedName && /^(?:0|94|\+94)?7[0-9]{8}$/.test(savedPhone.replace(/\s+/g, '')));
+
     return {
         activeCategory: 'all',
-        onboardingModal: !config.oldName,
+        onboardingModal: !hasSavedValidGuest,
         cartDrawerOpen: false,
         orderType: config.orderType || 'takeaway',
         selectedTableId: config.tableId,
         tableNumber: config.tableNumber,
-        customerName: config.oldName || '',
-        customerPhone: config.oldPhone || '',
+        customerName: savedName,
+        customerPhone: savedPhone,
         cart: {},
+
+        init() {
+            const loader = document.getElementById('guest-menu-boot-loader');
+            if (loader) {
+                loader.style.opacity = '0';
+                setTimeout(() => loader.remove(), 180);
+            }
+        },
 
         isValidPhone(phone) {
             return /^(?:0|94|\+94)?7[0-9]{8}$/.test((phone || '').replace(/\s+/g, ''));
@@ -443,11 +470,15 @@ function guestMenuApp(config) {
                 });
                 return;
             }
+            try {
+                localStorage.setItem('ampara_guest_name', this.customerName);
+                localStorage.setItem('ampara_guest_phone', this.customerPhone);
+            } catch (e) {}
             this.onboardingModal = false;
             window.hotelNotify({
                 type: 'success',
                 title: `Welcome, ${this.customerName}!`,
-                message: 'You can now browse the menu and add items to your table order.'
+                message: 'You can now browse the menu and add items to your order.'
             });
         },
 
