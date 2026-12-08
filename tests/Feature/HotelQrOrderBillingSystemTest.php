@@ -711,4 +711,92 @@ MENU;
             'price' => 900.00,
         ]);
     }
+
+    public function test_user_permission_controller_allows_owner_to_customize_cashier_permissions_and_enforces_them(): void
+    {
+        $owner = User::where('email', 'admin@hotel.local')->firstOrFail();
+        $cashier = User::where('email', 'cashier@hotel.local')->firstOrFail();
+        $otherShopCashier = User::where('email', 'cashier.rice@ampara.local')->firstOrFail();
+        $shop = $owner->shop;
+        $this->assertNotNull($shop);
+
+        // 1. Default Cashier cannot access reports or edit order items
+        $this->actingAs($cashier)->get(route('admin.reports'))->assertForbidden();
+        $this->actingAs($cashier)->get(route('admin.permissions.index'))->assertForbidden();
+
+        // 2. Shop Owner opens User Permissions Control Panel
+        $this->actingAs($owner)
+            ->get(route('admin.permissions.index'))
+            ->assertOk()
+            ->assertSee($cashier->name);
+
+        // 3. Cross-shop isolation: Shop #1 Owner cannot modify Shop #2 Cashier permissions
+        $this->actingAs($owner)
+            ->post(route('admin.permissions.update', $otherShopCashier), [
+                'permissions' => ['view_orders' => '1'],
+            ])
+            ->assertForbidden();
+
+        // 4. Customer places an order at Shop #1
+        $table = RestaurantTable::where('shop_id', $shop->id)->firstOrFail();
+        $item = MenuItem::where('shop_id', $shop->id)->where('is_available', true)->firstOrFail();
+        $orderId = (int) $this->postJson(route('order.place'), [
+            'shop_id' => $shop->id,
+            'restaurant_table_id' => $table->id,
+            'order_type' => 'takeaway',
+            'customer_name' => 'Nimal Guest',
+            'customer_phone' => '0779988776',
+            'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+        ])->assertCreated()->json('order_id');
+
+        // Default Cashier cannot append/edit items
+        $this->actingAs($cashier)
+            ->postJson(route('cashier.orders.append', ['order' => $orderId]), [
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertForbidden();
+
+        // 5. Shop Owner grants 'edit_orders' (partial-manager Cashier) while keeping 'view_reports' OFF
+        $this->actingAs($owner)
+            ->post(route('admin.permissions.update', $cashier), [
+                'role_name' => 'cashier',
+                'permissions' => [
+                    'view_orders' => '1',
+                    'confirm_orders' => '1',
+                    'mark_order_completed' => '1',
+                    'process_payments' => '1',
+                    'edit_orders' => '1',
+                ],
+            ])
+            ->assertRedirect();
+
+        $cashier->refresh();
+        $this->assertTrue($cashier->hasPermission('edit_orders'));
+        $this->assertFalse($cashier->hasPermission('view_reports'));
+        $this->assertDatabaseHas('audit_logs', [
+            'event_type' => 'user_permissions_updated',
+            'auditable_id' => $cashier->id,
+        ]);
+
+        // Cashier can now edit/append items, still cannot view reports
+        $this->actingAs($cashier)
+            ->postJson(route('cashier.orders.append', ['order' => $orderId]), [
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertOk();
+        $this->actingAs($cashier)->get(route('admin.reports'))->assertForbidden();
+
+        // 6. Reset to Role Default revokes 'edit_orders' immediately
+        $this->actingAs($owner)
+            ->post(route('admin.permissions.reset', $cashier))
+            ->assertRedirect();
+
+        $cashier->refresh();
+        $this->assertFalse($cashier->hasPermission('edit_orders'));
+        $this->actingAs($cashier)
+            ->postJson(route('cashier.orders.append', ['order' => $orderId]), [
+                'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
+            ])
+            ->assertForbidden();
+    }
 }

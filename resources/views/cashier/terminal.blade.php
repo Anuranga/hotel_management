@@ -242,7 +242,7 @@
                         </div>
 
                         <div class="flex items-center gap-2">
-                            @if ($selectedOrder->isActive() && $viewer?->hasRole(['manager', 'admin']))
+                            @if ($selectedOrder->isActive() && $viewer?->hasPermission('edit_orders'))
                                 <button type="button"
                                         @click="cashierAddons = {}; cashierItemModal = true"
                                         class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500 hover:text-slate-950">
@@ -250,7 +250,7 @@
                                 </button>
                             @elseif ($selectedOrder->isActive())
                                 <span class="rounded-xl border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-[11px] font-semibold text-slate-400">
-                                    🔒 View &amp; Approve Only
+                                    🔒 View, Confirm &amp; Pay Only
                                 </span>
                             @endif
                             <button type="button"

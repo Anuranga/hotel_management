@@ -8,6 +8,7 @@ use App\Http\Controllers\KitchenController;
 use App\Http\Controllers\ShopPortalController;
 use App\Http\Controllers\StaffOrderController;
 use App\Http\Controllers\SuperAdminShopController;
+use App\Http\Controllers\UserPermissionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -103,7 +104,6 @@ Route::prefix('cashier')
         Route::post('/orders/{order}/ready-to-deliver', [CashierBillingController::class, 'markReadyToDeliver'])->name('orders.ready-to-deliver');
         Route::post('/orders/{order}/discount', [CashierBillingController::class, 'applyDiscount'])->name('orders.discount');
         Route::post('/orders/{order}/append', [CashierBillingController::class, 'appendCashierItems'])
-            ->middleware('role:manager,admin')
             ->name('orders.append');
         Route::post('/orders/{order}/settle', [CashierBillingController::class, 'settle'])->name('orders.settle');
     });
@@ -138,6 +138,15 @@ Route::prefix('admin')
         Route::post('/staff/{staffUser}/toggle', [AdminReportController::class, 'toggleStaffUser'])->name('staff.toggle');
         Route::post('/shop/toggle-online', [AdminReportController::class, 'toggleShopOnline'])->name('shop.toggle-online');
         Route::put('/shop-settings', [AdminReportController::class, 'updateShopSettings'])->name('shop.settings.update');
+    });
+
+Route::prefix('admin/permissions')
+    ->name('admin.permissions.')
+    ->middleware(['auth', 'role:admin,super_admin'])
+    ->group(function (): void {
+        Route::get('/', [UserPermissionController::class, 'index'])->name('index');
+        Route::post('/{user}', [UserPermissionController::class, 'update'])->name('update');
+        Route::post('/{user}/reset', [UserPermissionController::class, 'resetDefaults'])->name('reset');
     });
 
 Route::prefix('manager')

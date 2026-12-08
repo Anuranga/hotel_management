@@ -523,8 +523,18 @@
 
         <!-- Right: Active Shop Staff Roster -->
         <div class="rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-xl lg:col-span-7">
-            <h2 class="text-base font-extrabold text-white">Shop Team Roster ({{ ($shopStaff ?? collect())->count() }} Accounts)</h2>
-            <p class="text-xs text-slate-400">Owners, Managers, Sales Assistants, Kitchen Chefs, and Cashiers assigned to your shop.</p>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-base font-extrabold text-white">Shop Team Roster ({{ ($shopStaff ?? collect())->count() }} Accounts)</h2>
+                    <p class="text-xs text-slate-400">Owners, Managers, Sales Assistants, Kitchen Chefs, and Cashiers assigned to your shop.</p>
+                </div>
+                @if ($viewer?->hasRole(['admin', 'super_admin']))
+                    <a href="{{ route('admin.permissions.index') }}"
+                       class="rounded-xl bg-amber-500/15 border border-amber-500/40 px-3.5 py-2 text-xs font-extrabold text-amber-300 hover:bg-amber-500 hover:text-slate-950">
+                        🔐 Configure User Permissions &rarr;
+                    </a>
+                @endif
+            </div>
 
             <div class="mt-4 space-y-3">
                 @foreach ($shopStaff ?? [] as $member)

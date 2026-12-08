@@ -31,6 +31,7 @@ class CashierBillingController extends Controller
     public function index(Request $request): View
     {
         $viewer = $request->user();
+        abort_unless($viewer?->hasPermission('view_orders'), 403, 'You do not have permission to view shop orders.');
         $shop = $viewer?->shop;
         $shopId = $viewer?->shop_id;
 
@@ -199,9 +200,9 @@ class CashierBillingController extends Controller
     public function appendCashierItems(AppendOrderItemsRequest $request, Order $order): JsonResponse|RedirectResponse
     {
         abort_unless(
-            $request->user()?->hasRole(['manager', 'admin']),
+            $request->user()?->hasPermission('edit_orders'),
             403,
-            'Cashiers cannot edit or modify order items.'
+            'You do not have permission to edit or modify order items.'
         );
 
         $validated = $request->validated();
@@ -252,6 +253,12 @@ class CashierBillingController extends Controller
      */
     public function settle(SettleOrderRequest $request, Order $order): JsonResponse|RedirectResponse
     {
+        abort_unless(
+            $request->user()?->hasPermission('process_payments'),
+            403,
+            'You do not have permission to process payments or settle orders.'
+        );
+
         $validated = $request->validated();
         $maxStandard = (float) config('hotel.max_cashier_discount_percentage', 10.00);
 
@@ -406,6 +413,12 @@ class CashierBillingController extends Controller
      */
     public function approveOrder(Request $request, Order $order): JsonResponse|RedirectResponse
     {
+        abort_unless(
+            $request->user()?->hasPermission('confirm_orders'),
+            403,
+            'You do not have permission to confirm or approve orders.'
+        );
+
         $viewerShopId = $request->user()?->shop_id;
         if ($viewerShopId !== null && $order->shop_id !== null && $order->shop_id !== $viewerShopId) {
             abort(403, 'You can only approve orders belonging to your own shop.');
@@ -453,6 +466,12 @@ class CashierBillingController extends Controller
      */
     public function markReadyToDeliver(Request $request, Order $order): JsonResponse|RedirectResponse
     {
+        abort_unless(
+            $request->user()?->hasPermission('mark_order_completed'),
+            403,
+            'You do not have permission to mark orders ready or completed.'
+        );
+
         $viewerShopId = $request->user()?->shop_id;
         if ($viewerShopId !== null && $order->shop_id !== null && $order->shop_id !== $viewerShopId) {
             abort(403, 'You can only update orders belonging to your own shop.');

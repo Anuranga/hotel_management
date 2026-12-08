@@ -159,7 +159,7 @@
                         </a>
                     @endif
 
-                    @if (auth()->user()->hasRole(['kitchen', 'manager', 'admin']))
+                    @if (auth()->user()->hasRole(['kitchen', 'manager', 'admin']) || auth()->user()->hasPermission('manage_kitchen'))
                         <a href="{{ route('kitchen.display') }}"
                            class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('kitchen.*') ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
                             Kitchen KDS
@@ -173,14 +173,21 @@
                         </a>
                     @endif
 
-                    @if (auth()->user()->hasRole(['manager', 'admin']))
+                    @if (auth()->user()->hasRole(['manager', 'admin']) && (auth()->user()->hasPermission('view_reports') || auth()->user()->hasPermission('manage_menu_staff')))
                         <a href="{{ route('admin.reports') }}"
-                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('admin.*', 'manager.*') && request('tab') !== 'staff' ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
+                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('admin.reports') && request('tab') !== 'staff' ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
                             Admin &amp; Reports
                         </a>
                         <a href="{{ route('admin.reports', ['tab' => 'staff']) }}"
-                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('admin.*') && request('tab') === 'staff' ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
+                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('admin.reports') && request('tab') === 'staff' ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
                             👥 My Staff
+                        </a>
+                    @endif
+
+                    @if (auth()->user()->hasRole(['admin', 'super_admin']))
+                        <a href="{{ route('admin.permissions.index') }}"
+                           class="rounded-lg px-3 py-1.5 transition {{ request()->routeIs('admin.permissions.*') ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
+                            🔐 Permissions
                         </a>
                     @endif
 
