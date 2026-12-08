@@ -57,6 +57,11 @@
                         <div class="mt-2 text-xs text-slate-400">
                             Customer: <span class="font-bold text-white">{{ $ord->customer_name }}</span> &bull; Placed {{ $ord->created_at?->diffForHumans() }}
                         </div>
+                        @if ($ord->delivery_address)
+                            <div class="mt-1 text-xs font-semibold text-emerald-300">
+                                📍 Deliver To: {{ $ord->delivery_address }}
+                            </div>
+                        @endif
                     </div>
 
                     <div class="text-right">

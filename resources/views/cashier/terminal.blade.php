@@ -213,7 +213,7 @@
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-extrabold text-slate-950">
-                                    {{ ($selectedOrder->order_type ?? 'dine_in') === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' . $selectedOrder->restaurantTable?->table_number }}
+                                    {{ ($selectedOrder->order_type ?? 'dine_in') === 'delivery' ? '🚚 DELIVERY' : (($selectedOrder->order_type ?? 'dine_in') === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' . $selectedOrder->restaurantTable?->table_number) }}
                                 </span>
                                 @if ($selectedOrder->order_status === 'pending_confirmation')
                                     <span class="rounded-full bg-rose-500/20 px-2.5 py-0.5 text-[11px] font-extrabold text-rose-300">
@@ -239,6 +239,14 @@
                             <p class="text-xs text-slate-400">
                                 Guest: {{ $selectedOrder->customer_name }} &bull; Phone: {{ $selectedOrder->displayPhoneFor($viewer) }}
                             </p>
+                            @if ($selectedOrder->delivery_address)
+                                <p class="mt-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-200">
+                                    📍 Deliver To: {{ $selectedOrder->delivery_address }}
+                                </p>
+                            @endif
+                            @if ($selectedOrder->delivery_notes)
+                                <p class="mt-1 text-xs italic text-slate-400">Note: {{ $selectedOrder->delivery_notes }}</p>
+                            @endif
                         </div>
 
                         <div class="flex items-center gap-2">
@@ -521,6 +529,11 @@
                         <div class="text-[10px]">
                             Guest: {{ $selectedOrder->customer_name }} ({{ $selectedOrder->displayPhoneFor($viewer) }})
                         </div>
+                        @if ($selectedOrder->delivery_address)
+                            <div class="mt-1 text-[10px] font-bold">
+                                Deliver To: {{ $selectedOrder->delivery_address }}
+                            </div>
+                        @endif
                     </div>
 
                     <div class="my-3 space-y-2 border-b border-dashed border-slate-400 pb-3">

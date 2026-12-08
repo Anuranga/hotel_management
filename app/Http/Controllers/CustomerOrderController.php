@@ -94,7 +94,7 @@ class CustomerOrderController extends Controller
             $sessionToken = (string) Str::uuid();
 
             $vatRate = $shop ? (float) $shop->vat_rate : (float) config('hotel.vat_rate', 18.00);
-            $serviceChargeRate = $orderType === 'takeaway' || $orderType === 'online_pickup'
+            $serviceChargeRate = in_array($orderType, ['takeaway', 'delivery', 'online_pickup'], true)
                 ? 0.00
                 : ($shop ? (float) $shop->service_charge_rate : (float) config('hotel.service_charge_rate', 10.00));
 
@@ -105,6 +105,7 @@ class CustomerOrderController extends Controller
                 'session_token' => $sessionToken,
                 'customer_name' => $validated['customer_name'],
                 'customer_phone' => $validated['customer_phone'],
+                'delivery_address' => $validated['delivery_address'] ?? null,
                 'delivery_notes' => $validated['delivery_notes'] ?? null,
                 'order_status' => 'pending_confirmation',
                 'vat_rate' => $vatRate,
@@ -336,6 +337,7 @@ class CustomerOrderController extends Controller
             'shop_phone' => $order->shop?->phone,
             'shop_address' => $order->shop?->address,
             'order_type' => $order->order_type ?? 'dine_in',
+            'delivery_address' => $order->delivery_address,
             'delivery_notes' => $order->delivery_notes,
             'table_number' => $order->restaurantTable?->table_number,
             'customer_name' => $order->customer_name,

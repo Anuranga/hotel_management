@@ -19,7 +19,7 @@
                     &larr; Portal
                 </a>
                 <span class="rounded-lg bg-amber-500 px-3 py-1 text-xs font-extrabold text-slate-950"
-                      x-text="order.order_type === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' + order.table_number">
+                      x-text="order.order_type === 'delivery' ? '🚚 DELIVERY' : (order.order_type === 'takeaway' ? '🛍️ ONLINE / TAKEAWAY' : '🍽️ TABLE ' + order.table_number)">
                 </span>
                 <span class="text-xs font-mono font-bold text-slate-300">ORDER #<span x-text="order.id"></span></span>
             </div>
@@ -43,6 +43,7 @@
             <p class="text-xs text-slate-400">
                 Phone: <span x-text="order.customer_phone_masked"></span> &bull; Live status synced every 4 seconds
             </p>
+            <p x-show="order.delivery_address" class="mt-1 text-xs font-semibold text-emerald-300" x-text="'📍 Delivery Address: ' + order.delivery_address"></p>
             <p x-show="order.delivery_notes" class="mt-1 text-xs font-semibold text-amber-300" x-text="'Order Note: ' + order.delivery_notes"></p>
         </div>
 

@@ -27,6 +27,7 @@ class Order extends Model
         'session_token',
         'customer_name',
         'customer_phone',
+        'delivery_address',
         'delivery_notes',
         'order_status',
         'gross_subtotal',

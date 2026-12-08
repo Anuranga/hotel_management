@@ -608,13 +608,15 @@ class HotelQrOrderBillingSystemTest extends TestCase
         $placeResp = $this->postJson(route('order.place'), [
             'shop_id' => $shop->id,
             'restaurant_table_id' => $table->id,
-            'order_type' => 'takeaway',
+            'order_type' => 'delivery',
             'customer_name' => 'Saman Perera',
             'customer_phone' => '0771122334',
+            'delivery_address' => 'No. 24, Main Street, Uhana, Ampara',
             'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
         ])->assertCreated();
 
         $orderId = (int) $placeResp->json('order_id');
+        $this->assertSame('No. 24, Main Street, Uhana, Ampara', Order::findOrFail($orderId)->delivery_address);
 
         $this->actingAs($cashier)
             ->getJson(route('alerts.pending-orders'))

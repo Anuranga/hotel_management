@@ -28,6 +28,7 @@
          initialCategory: @js($categories->first()?->slug ?? 'all'),
          oldName: @js(old('customer_name', '')),
          oldPhone: @js(old('customer_phone', '')),
+         oldAddress: @js(old('delivery_address', '')),
      })"
      x-init="init()">
 
@@ -257,7 +258,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Mobile Number (Sri Lanka)</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Mobile Number (Sri Lanka) *</label>
                     <input type="tel"
                            x-model.trim="customerPhone"
                            maxlength="20"
@@ -267,6 +268,15 @@
                        class="mt-1 text-xs text-rose-400">
                         Format required: 07XXXXXXXX, 947XXXXXXXX, or +947XXXXXXXX
                     </p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300">Delivery Address</label>
+                    <textarea x-model.trim="deliveryAddress"
+                              rows="2"
+                              maxlength="500"
+                              placeholder="e.g., No. 24, Main Street, Uhana, Ampara (near Clock Tower)"
+                              class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"></textarea>
                 </div>
 
                 <button type="button"
@@ -317,18 +327,24 @@
                 <!-- Order Type Selector: Online/Takeaway vs Dine-In -->
                 <div class="rounded-2xl border border-slate-800 bg-slate-950 p-3.5 space-y-3">
                     <label class="block text-xs font-extrabold uppercase tracking-wider text-amber-400">Order Mode</label>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button"
+                                @click="orderType = 'delivery'"
+                                :class="orderType === 'delivery' ? 'border-amber-500 bg-amber-500 text-slate-950 font-extrabold' : 'border-slate-800 bg-slate-900 text-slate-300'"
+                                class="rounded-xl border py-2.5 text-xs transition">
+                            🚚 Delivery
+                        </button>
                         <button type="button"
                                 @click="orderType = 'takeaway'"
                                 :class="orderType === 'takeaway' ? 'border-amber-500 bg-amber-500 text-slate-950 font-extrabold' : 'border-slate-800 bg-slate-900 text-slate-300'"
                                 class="rounded-xl border py-2.5 text-xs transition">
-                            🛍️ Online / Takeaway Order
+                            🛍️ Takeaway
                         </button>
                         <button type="button"
                                 @click="orderType = 'dine_in'"
                                 :class="orderType === 'dine_in' ? 'border-amber-500 bg-amber-500 text-slate-950 font-extrabold' : 'border-slate-800 bg-slate-900 text-slate-300'"
                                 class="rounded-xl border py-2.5 text-xs transition">
-                            🍽️ Dine-In at Shop Table
+                            🍽️ Dine-In
                         </button>
                     </div>
 
@@ -342,7 +358,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <template x-if="orderType === 'takeaway'">
+                        <template x-if="orderType !== 'dine_in'">
                             <input type="hidden" name="restaurant_table_id" value="{{ $table->id }}">
                         </template>
                     @else
@@ -362,6 +378,16 @@
                                pattern="^(?:0|94|\+94)?7[0-9]{8}$"
                                class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-amber-500 focus:outline-none">
                     </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Delivery Address <span x-show="orderType === 'delivery'" class="text-amber-400">*</span>
+                    </label>
+                    <textarea name="delivery_address" x-model.trim="deliveryAddress" rows="2" maxlength="500"
+                              :required="orderType === 'delivery'"
+                              placeholder="Enter full delivery address &amp; landmark (e.g., No. 24, Main Street, Uhana, Ampara)"
+                              class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"></textarea>
                 </div>
 
                 <div>
@@ -436,17 +462,19 @@
 function guestMenuApp(config) {
     const savedName = config.oldName || localStorage.getItem('ampara_guest_name') || '';
     const savedPhone = config.oldPhone || localStorage.getItem('ampara_guest_phone') || '';
+    const savedAddress = config.oldAddress || localStorage.getItem('ampara_guest_address') || '';
     const hasSavedValidGuest = Boolean(savedName && /^(?:0|94|\+94)?7[0-9]{8}$/.test(savedPhone.replace(/\s+/g, '')));
 
     return {
         activeCategory: 'all',
         onboardingModal: !hasSavedValidGuest,
         cartDrawerOpen: false,
-        orderType: config.orderType || 'takeaway',
+        orderType: config.orderType === 'takeaway' ? 'delivery' : (config.orderType || 'delivery'),
         selectedTableId: config.tableId,
         tableNumber: config.tableNumber,
         customerName: savedName,
         customerPhone: savedPhone,
+        deliveryAddress: savedAddress,
         cart: {},
 
         init() {
@@ -473,6 +501,7 @@ function guestMenuApp(config) {
             try {
                 localStorage.setItem('ampara_guest_name', this.customerName);
                 localStorage.setItem('ampara_guest_phone', this.customerPhone);
+                localStorage.setItem('ampara_guest_address', this.deliveryAddress || '');
             } catch (e) {}
             this.onboardingModal = false;
             window.hotelNotify({
@@ -495,7 +524,7 @@ function guestMenuApp(config) {
         },
 
         get estimatedServiceCharge() {
-            if (this.orderType === 'takeaway') return 0;
+            if (this.orderType === 'takeaway' || this.orderType === 'delivery') return 0;
             return Math.round(this.grossSubtotal * (config.serviceChargeRate / 100) * 100) / 100;
         },
 
