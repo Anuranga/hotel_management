@@ -1,0 +1,20 @@
+{
+  "name": "AmparaFoodPortal",
+  "short_name": "AmparaFood",
+  "description": "Order fresh Rice, Mixed Rice, Kottu, Biryani, Short Eats & Bakery items from verified food shops in Ampara.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#f59e0b",
+  "categories": ["food", "shopping"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

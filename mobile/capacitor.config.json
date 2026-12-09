@@ -1,0 +1,34 @@
+{
+  "appId": "com.jsoftcloud.amparafoodportal",
+  "appName": "AmparaFoodPortal",
+  "webDir": "www",
+  "server": {
+    "url": "https://food.jsoftcloud.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "food.jsoftcloud.com",
+      "*.jsoftcloud.com",
+      "*.payhere.lk"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#0f172a",
+    "allowMixedContent": false
+  },
+  "ios": {
+    "backgroundColor": "#0f172a",
+    "contentInset": "automatic"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0f172a",
+      "showSpinner": true,
+      "spinnerColor": "#f59e0b"
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0f172a"
+    }
+  }
+}
