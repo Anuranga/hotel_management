@@ -178,5 +178,14 @@
             @endforelse
         </div>
     </div>
+
+    <!-- Clean Footer with Privacy Policy Link (Required for Play Store / App Store) -->
+    <footer class="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-6 text-xs text-slate-500">
+        <div>&copy; {{ date('Y') }} AmparaFoodPortal &bull; Ampara District Multi-Shop Food Ordering Platform</div>
+        <div class="flex items-center gap-4">
+            <a href="{{ route('privacy-policy') }}" class="font-semibold text-slate-400 hover:text-amber-400">Privacy Policy</a>
+            <a href="{{ route('shops.register') }}" class="font-semibold text-slate-400 hover:text-amber-400">Register a Shop</a>
+        </div>
+    </footer>
 </div>
 @endsection

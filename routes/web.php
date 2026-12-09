@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 */
 Route::get('/', [AuthController::class, 'home'])->name('home');
+Route::view('/privacy-policy', 'legal.privacy-policy')->name('privacy-policy');
 Route::get('/shops/register', [ShopPortalController::class, 'showRegisterForm'])->name('shops.register');
 Route::post('/shops/register', [ShopPortalController::class, 'registerShop'])->name('shops.register.submit');
 Route::get('/shops/{shop:slug}', [ShopPortalController::class, 'showShopMenu'])->name('shops.menu');
