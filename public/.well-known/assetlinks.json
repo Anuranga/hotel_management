@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.jsoftcloud.amparafoodportal",
+        "sha256_cert_fingerprints": ["48:74:68:D3:B1:FD:52:F6:2F:4A:BE:40:66:06:18:67:AC:F8:2D:81:EC:C9:F7:DF:81:31:78:1C:64:64:14:DA"]
+      }
+    }]
