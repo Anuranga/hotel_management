@@ -11,7 +11,9 @@ use App\Models\Role;
 use App\Models\Shop;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\SignatureByPizzaShopSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -800,5 +802,44 @@ MENU;
                 'items' => [['menu_item_id' => $item->id, 'quantity' => 1]],
             ])
             ->assertForbidden();
+    }
+
+    public function test_signature_by_pizza_seeder_and_admin_can_change_default_email_password_and_pin(): void
+    {
+        $this->seed(SignatureByPizzaShopSeeder::class);
+
+        $shop = Shop::where('slug', 'signature-by-pizza')->firstOrFail();
+        $this->assertSame('Signature by Pizza Restaurant', $shop->name);
+        $this->assertSame(5, Category::where('shop_id', $shop->id)->count());
+        $this->assertSame(16, MenuItem::where('shop_id', $shop->id)->count());
+
+        $pizzaAdmin = User::where('email', 'signature-pizza@amparafoodportal.local')->firstOrFail();
+
+        // Wrong current password must fail
+        $this->actingAs($pizzaAdmin)
+            ->put(route('admin.account.credentials.update'), [
+                'current_password' => 'wrongpass',
+                'email' => 'owner@signaturepizza.lk',
+                'new_password' => 'NewSecret@2026',
+                'new_password_confirmation' => 'NewSecret@2026',
+                'pin_code' => '5678',
+            ])
+            ->assertSessionHasErrors(['current_password']);
+
+        // Valid current password updates email, password, and PIN
+        $this->actingAs($pizzaAdmin)
+            ->put(route('admin.account.credentials.update'), [
+                'current_password' => 'Pizza@2026',
+                'email' => 'owner@signaturepizza.lk',
+                'new_password' => 'NewSecret@2026',
+                'new_password_confirmation' => 'NewSecret@2026',
+                'pin_code' => '5678',
+            ])
+            ->assertRedirect(route('admin.reports', ['tab' => 'staff']));
+
+        $pizzaAdmin->refresh();
+        $this->assertSame('owner@signaturepizza.lk', $pizzaAdmin->email);
+        $this->assertTrue(Hash::check('NewSecret@2026', $pizzaAdmin->password));
+        $this->assertTrue($pizzaAdmin->verifyPin('5678'));
     }
 }

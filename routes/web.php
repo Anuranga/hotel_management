@@ -139,6 +139,7 @@ Route::prefix('admin')
         Route::post('/staff/{staffUser}/toggle', [AdminReportController::class, 'toggleStaffUser'])->name('staff.toggle');
         Route::post('/shop/toggle-online', [AdminReportController::class, 'toggleShopOnline'])->name('shop.toggle-online');
         Route::put('/shop-settings', [AdminReportController::class, 'updateShopSettings'])->name('shop.settings.update');
+        Route::put('/account/credentials', [AdminReportController::class, 'updateOwnCredentials'])->name('account.credentials.update');
     });
 
 Route::prefix('admin/permissions')

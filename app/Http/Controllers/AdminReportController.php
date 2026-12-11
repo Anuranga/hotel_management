@@ -495,4 +495,53 @@ class AdminReportController extends Controller
             ->route('admin.reports', ['tab' => 'menu'])
             ->with('status', "Bulk menu import complete! Added {$stats['items_created']} new items, updated {$stats['items_updated']} items across {$stats['categories_created']} new categories.");
     }
+
+    /**
+     * Allow the logged-in Shop Owner / Manager to update their own login email, password, and 4-digit PIN.
+     */
+    public function updateOwnCredentials(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'new_password' => ['nullable', 'string', 'min:6', 'confirmed'],
+            'pin_code' => ['nullable', 'digits:4'],
+        ]);
+
+        $oldEmail = $user->email;
+        $updateData = [
+            'email' => strtolower(trim($validated['email'])),
+        ];
+
+        if (! empty($validated['new_password'])) {
+            $updateData['password'] = Hash::make($validated['new_password']);
+        }
+
+        if (! empty($validated['pin_code'])) {
+            $updateData['pin_code'] = Hash::make($validated['pin_code']);
+        }
+
+        $user->update($updateData);
+
+        AuditLog::create([
+            'user_id' => $user->id,
+            'event_type' => 'account_credentials_updated',
+            'auditable_type' => User::class,
+            'auditable_id' => $user->id,
+            'old_values' => ['email' => $oldEmail],
+            'new_values' => [
+                'email' => $user->email,
+                'password_changed' => ! empty($validated['new_password']),
+                'pin_changed' => ! empty($validated['pin_code']),
+            ],
+            'ip_address' => $request->ip(),
+        ]);
+
+        return redirect()
+            ->route('admin.reports', ['tab' => 'staff'])
+            ->with('status', "Your login credentials have been updated! Login Email: {$user->email}");
+    }
 }

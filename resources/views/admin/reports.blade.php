@@ -519,6 +519,51 @@
                     </form>
                 </div>
             @endif
+
+            <!-- Change Own Admin Login Email, Password & Security PIN -->
+            <div class="rounded-3xl border border-sky-500/30 bg-slate-900 p-6 shadow-xl">
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-sky-400">🔑 My Login Credentials (Change Email / Password)</h2>
+                <p class="mt-1 text-xs text-slate-400">Change your default login email, password, or 4-digit security PIN anytime.</p>
+                <form method="POST" action="{{ route('admin.account.credentials.update') }}" class="mt-4 space-y-3 text-xs"
+                      data-confirm-type="warning"
+                      data-confirm-badge="Account Security Update"
+                      data-confirm-title="Update Your Login Credentials?"
+                      data-confirm-message="You will use the updated email and password on your next sign-in."
+                      data-confirm-button="Yes, Update My Login">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="block text-slate-400">Login Email *</label>
+                        <input type="email" name="email" value="{{ old('email', $viewer?->email) }}" required
+                               class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-slate-400">Current Password * (Required to confirm)</label>
+                        <input type="password" name="current_password" required autocomplete="current-password" placeholder="Enter your current password"
+                               class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                    </div>
+                    <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                            <label class="block text-slate-400">New Password (Optional)</label>
+                            <input type="password" name="new_password" minlength="6" autocomplete="new-password" placeholder="Min 6 characters"
+                                   class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-slate-400">Confirm New Password</label>
+                            <input type="password" name="new_password_confirmation" minlength="6" autocomplete="new-password" placeholder="Re-enter new password"
+                                   class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-amber-400">New 4-Digit Security PIN (Optional)</label>
+                        <input type="text" inputmode="numeric" name="pin_code" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="Leave blank to keep current PIN"
+                               class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white">
+                    </div>
+                    <button type="submit" class="w-full rounded-xl bg-sky-500 py-2.5 font-extrabold text-slate-950 shadow hover:bg-sky-400">
+                        ✓ Update My Email, Password &amp; PIN
+                    </button>
+                </form>
+            </div>
         </div>
 
         <!-- Right: Active Shop Staff Roster -->
